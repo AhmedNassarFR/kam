@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+
+<html class="dark" dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>التقارير والتحليلات</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        "colors": {
+                "emerald-income": "#10B981",
+                "inverse-on-surface": "#313030",
+                "surface-variant": "#353534",
+                "surface": "#131313",
+                "on-surface-variant": "#bbcabf",
+                "glass-border": "rgba(255, 255, 255, 0.08)",
+                "error-container": "#93000a",
+                "surface-container-low": "#1c1b1b",
+                "on-tertiary-container": "#1d17b2",
+                "surface-container": "#201f1f",
+                "on-secondary": "#67001f",
+                "surface-container-high": "#2a2a2a",
+                "on-primary": "#003824",
+                "on-secondary-fixed-variant": "#891933",
+                "on-error-container": "#ffdad6",
+                "on-error": "#690005",
+                "on-secondary-container": "#ff97a3",
+                "on-background": "#e5e2e1",
+                "slate-muted": "#262626",
+                "outline": "#86948a",
+                "on-primary-container": "#00422b",
+                "surface-container-highest": "#353534",
+                "on-secondary-fixed": "#400010",
+                "background": "#131313",
+                "surface-container-lowest": "#0e0e0e",
+                "secondary-fixed": "#ffdadc",
+                "rose-expense": "#FB7185",
+                "silver-text": "#A3A3A3",
+                "on-tertiary-fixed": "#07006c",
+                "primary-fixed-dim": "#4edea3",
+                "surface-tint": "#4edea3",
+                "tertiary-fixed": "#e1e0ff",
+                "primary-container": "#10b981",
+                "inverse-surface": "#e5e2e1",
+                "on-surface": "#e5e2e1",
+                "surface-bright": "#3a3939",
+                "on-tertiary": "#1000a9",
+                "error": "#ffb4ab",
+                "surface-dim": "#131313",
+                "tertiary-fixed-dim": "#c0c1ff",
+                "secondary-fixed-dim": "#ffb2b9",
+                "secondary-container": "#891933",
+                "primary-fixed": "#6ffbbe",
+                "inverse-primary": "#006c49",
+                "obsidian-base": "#0A0A0A",
+                "charcoal-surface": "#171717",
+                "tertiary-container": "#9699ff",
+                "on-primary-fixed": "#002113",
+                "secondary": "#ffb2b9",
+                "tertiary": "#c0c1ff",
+                "indigo-savings": "#6366F1",
+                "on-tertiary-fixed-variant": "#2f2ebe",
+                "primary": "#4edea3",
+                "on-primary-fixed-variant": "#005236",
+                "outline-variant": "#3c4a42"
+        },
+        "borderRadius": {
+                "DEFAULT": "0.25rem",
+                "lg": "0.5rem",
+                "xl": "0.75rem",
+                "full": "9999px"
+        },
+        "spacing": {
+                "container-padding-desktop": "40px",
+                "container-padding-mobile": "20px",
+                "base": "8px",
+                "stack-sm": "4px",
+                "section-gap": "48px",
+                "gutter": "16px",
+                "stack-md": "12px",
+                "stack-lg": "24px"
+        },
+        "fontFamily": {
+                "headline-md": [
+                        "Inter"
+                ],
+                "headline-lg-mobile": [
+                        "Inter"
+                ],
+                "headline-lg": [
+                        "Inter"
+                ],
+                "label-md": [
+                        "Inter"
+                ],
+                "body-lg": [
+                        "IBM Plex Sans Arabic"
+                ],
+                "amount-display": [
+                        "Inter"
+                ],
+                "body-md": [
+                        "IBM Plex Sans Arabic"
+                ],
+                "display-lg": [
+                        "Inter"
+                ],
+                "label-sm": [
+                        "Inter"
+                ]
+        },
+        "fontSize": {
+                "headline-md": [
+                        "24px",
+                        {
+                                "lineHeight": "32px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "headline-lg-mobile": [
+                        "28px",
+                        {
+                                "lineHeight": "36px",
+                                "fontWeight": "600"
+                        }
+                ],
+                "headline-lg": [
+                        "32px",
+                        {
+                                "lineHeight": "40px",
+                                "letterSpacing": "-0.01em",
+                                "fontWeight": "600"
+                        }
+                ],
+                "label-md": [
+                        "14px",
+                        {
+                                "lineHeight": "20px",
+                                "letterSpacing": "0.01em",
+                                "fontWeight": "500"
+                        }
+                ],
+                "body-lg": [
+                        "18px",
+                        {
+                                "lineHeight": "28px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "amount-display": [
+                        "36px",
+                        {
+                                "lineHeight": "44px",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "body-md": [
+                        "16px",
+                        {
+                                "lineHeight": "24px",
+                                "fontWeight": "400"
+                        }
+                ],
+                "display-lg": [
+                        "48px",
+                        {
+                                "lineHeight": "56px",
+                                "letterSpacing": "-0.02em",
+                                "fontWeight": "700"
+                        }
+                ],
+                "label-sm": [
+                        "12px",
+                        {
+                                "lineHeight": "16px",
+                                "letterSpacing": "0.02em",
+                                "fontWeight": "500"
+                        }
+                ]
+        }
+      }
+    }
+  }
+</script>
+<style>
+        body {
+            background-color: theme('colors.surface');
+            color: theme('colors.on-surface');
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .glass-panel {
+            background-color: theme('colors.charcoal-surface');
+            border: 1px solid theme('colors.glass-border');
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .chart-glow {
+            filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.3));
+        }
+        
+        .pie-segment-1 { stroke: theme('colors.indigo-savings'); }
+        .pie-segment-2 { stroke: theme('colors.primary'); }
+        .pie-segment-3 { stroke: theme('colors.rose-expense'); }
+        .pie-segment-4 { stroke: theme('colors.tertiary'); }
+        
+        .bar-income { fill: theme('colors.emerald-income'); }
+        .bar-expense { fill: theme('colors.rose-expense'); }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-32 md:pb-0 font-body-md overflow-x-hidden bg-surface text-on-surface">
+<header class="bg-obsidian-base/60 dark:bg-obsidian-base/60 backdrop-blur-xl border-b border-glass-border fixed top-0 w-full z-50 flex flex-row-reverse justify-between items-center px-container-mobile h-16 w-full">
+<div class="flex items-center gap-stack-sm hover:bg-charcoal-surface/50 p-2 rounded-full active:scale-95 transition-transform cursor-pointer">
+<svg class="h-6 w-6 text-primary" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<h1 class="font-headline-md text-headline-md font-bold text-primary">التقارير</h1>
+<div class="flex items-center gap-stack-sm hover:bg-charcoal-surface/50 p-2 rounded-full active:scale-95 transition-transform cursor-pointer">
+<svg class="h-6 w-6 text-on-surface-variant" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</header>
+<main class="pt-24 px-container-mobile md:px-container-desktop max-w-7xl mx-auto space-y-section-gap">
+<!-- Filter Bar -->
+<section class="flex overflow-x-auto pb-2 -mx-container-mobile px-container-mobile md:mx-0 md:px-0 gap-stack-md hide-scrollbar">
+<div class="bg-charcoal-surface p-1 rounded-full flex gap-1 border border-glass-border">
+<button class="whitespace-nowrap px-4 py-2 rounded-full bg-primary text-on-primary font-label-md text-label-md font-bold shadow-sm">اليوم</button>
+<button class="whitespace-nowrap px-4 py-2 rounded-full text-silver-text hover:text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md">أسبوعي</button>
+<button class="whitespace-nowrap px-4 py-2 rounded-full text-silver-text hover:text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md">شهري</button>
+<button class="whitespace-nowrap px-4 py-2 rounded-full text-silver-text hover:text-on-surface hover:bg-surface-container transition-colors font-label-md text-label-md">سنوي</button>
+</div>
+<button class="whitespace-nowrap px-4 py-2 rounded-full border border-glass-border text-on-surface bg-charcoal-surface hover:bg-surface-container transition-colors font-label-md text-label-md flex items-center gap-2">
+<svg class="h-4 w-4" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg> مخصص
+            </button>
+</section>
+<!-- Summary Cards -->
+<section class="grid grid-cols-2 gap-stack-md">
+<div class="bg-gradient-to-br from-charcoal-surface to-surface-container border border-glass-border rounded-2xl p-stack-lg flex flex-col justify-between active:scale-[0.98] transition-transform shadow-lg relative overflow-hidden">
+<div class="absolute -right-4 -top-4 w-24 h-24 bg-indigo-savings/10 rounded-full blur-2xl"></div>
+<div class="flex items-center justify-between mb-stack-md relative z-10">
+<span class="font-label-sm text-label-sm text-silver-text">صافي المدخرات</span>
+<div class="text-indigo-savings bg-indigo-savings/10 p-1.5 rounded-lg">
+<svg class="h-5 w-5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<div class="font-headline-md text-headline-md font-bold text-on-surface relative z-10">
+                    +4,250 <span class="font-label-sm text-label-sm text-silver-text">ج.م</span>
+</div>
+<div class="mt-2 text-primary font-label-sm text-label-sm flex items-center gap-1 bg-primary/10 w-fit px-2 py-1 rounded-md relative z-10">
+<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg> 12% هذا الشهر
+                </div>
+</div>
+<div class="bg-gradient-to-br from-charcoal-surface to-surface-container border border-glass-border rounded-2xl p-stack-lg flex flex-col justify-between active:scale-[0.98] transition-transform shadow-lg relative overflow-hidden">
+<div class="absolute -left-4 -top-4 w-24 h-24 bg-rose-expense/10 rounded-full blur-2xl"></div>
+<div class="flex items-center justify-between mb-stack-md relative z-10">
+<span class="font-label-sm text-label-sm text-silver-text">متوسط الصرف اليومي</span>
+<div class="text-rose-expense bg-rose-expense/10 p-1.5 rounded-lg">
+<svg class="h-5 w-5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<div class="font-headline-md text-headline-md font-bold text-on-surface relative z-10">
+                    320 <span class="font-label-sm text-label-sm text-silver-text">ج.م</span>
+</div>
+<div class="mt-2 text-rose-expense font-label-sm text-label-sm flex items-center gap-1 bg-rose-expense/10 w-fit px-2 py-1 rounded-md relative z-10">
+<svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg> 5% من أمس
+                </div>
+</div>
+</section>
+<!-- Charts Section (Bento Grid) -->
+<section class="grid grid-cols-1 md:grid-cols-2 gap-stack-lg">
+<!-- Bar Chart: Income vs Expense -->
+<div class="glass-panel rounded-[24px] p-stack-lg relative">
+<div class="flex justify-between items-center mb-stack-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold">الدخل مقابل المصروفات</h2>
+<div class="flex gap-4">
+<div class="flex items-center gap-2 font-label-sm text-label-sm"><div class="w-2 h-2 rounded-full bg-emerald-income"></div><span class="text-silver-text">دخل</span></div>
+<div class="flex items-center gap-2 font-label-sm text-label-sm"><div class="w-2 h-2 rounded-full bg-rose-expense"></div><span class="text-silver-text">مصروف</span></div>
+</div>
+</div>
+<div class="h-56 w-full flex items-end justify-between gap-4 mt-8 relative">
+<!-- Y-axis lines -->
+<div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+<div class="border-b border-glass-border/50 w-full h-0"></div>
+<div class="border-b border-glass-border/50 w-full h-0"></div>
+<div class="border-b border-glass-border/50 w-full h-0"></div>
+<div class="border-b border-glass-border/50 w-full h-0"></div>
+</div>
+<!-- Week 1 -->
+<div class="flex flex-col items-center gap-3 w-1/4 group cursor-pointer relative z-10">
+<div class="absolute -top-12 bg-surface-container border border-glass-border px-3 py-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity shadow-xl pointer-events-none whitespace-nowrap z-20">
+<div class="text-emerald-income text-xs font-bold">+1,200</div>
+<div class="text-rose-expense text-xs font-bold">-400</div>
+</div>
+<div class="flex items-end gap-1.5 w-full justify-center h-40">
+<div class="w-5 bg-emerald-income hover:bg-emerald-income/80 rounded-t-md transition-colors" style="height: 80%"></div>
+<div class="w-5 bg-rose-expense hover:bg-rose-expense/80 rounded-t-md transition-colors" style="height: 40%"></div>
+</div>
+<span class="font-label-sm text-label-sm text-silver-text">أ 1</span>
+</div>
+<!-- Week 2 -->
+<div class="flex flex-col items-center gap-3 w-1/4 group cursor-pointer relative z-10">
+<div class="flex items-end gap-1.5 w-full justify-center h-40">
+<div class="w-5 bg-emerald-income hover:bg-emerald-income/80 rounded-t-md transition-colors" style="height: 60%"></div>
+<div class="w-5 bg-rose-expense hover:bg-rose-expense/80 rounded-t-md transition-colors" style="height: 70%"></div>
+</div>
+<span class="font-label-sm text-label-sm text-silver-text">أ 2</span>
+</div>
+<!-- Week 3 -->
+<div class="flex flex-col items-center gap-3 w-1/4 group cursor-pointer relative z-10">
+<div class="flex items-end gap-1.5 w-full justify-center h-40">
+<div class="w-5 bg-emerald-income hover:bg-emerald-income/80 rounded-t-md transition-colors" style="height: 90%"></div>
+<div class="w-5 bg-rose-expense hover:bg-rose-expense/80 rounded-t-md transition-colors" style="height: 50%"></div>
+</div>
+<span class="font-label-sm text-label-sm text-silver-text">أ 3</span>
+</div>
+<!-- Week 4 -->
+<div class="flex flex-col items-center gap-3 w-1/4 group cursor-pointer relative z-10">
+<div class="flex items-end gap-1.5 w-full justify-center h-40">
+<div class="w-5 bg-emerald-income hover:bg-emerald-income/80 rounded-t-md transition-colors" style="height: 70%"></div>
+<div class="w-5 bg-rose-expense hover:bg-rose-expense/80 rounded-t-md transition-colors" style="height: 30%"></div>
+</div>
+<span class="font-label-sm text-label-sm text-silver-text">أ 4</span>
+</div>
+</div>
+</div>
+<!-- Pie Chart: Category Breakdown -->
+<div class="glass-panel rounded-[24px] p-stack-lg flex flex-col items-center justify-center">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-stack-lg font-semibold w-full text-right">توزيع المصروفات</h2>
+<div class="relative w-56 h-56 chart-glow mb-8">
+<svg class="w-full h-full transform -rotate-90 drop-shadow-xl" viewbox="0 0 100 100">
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="rgba(255,255,255,0.05)" stroke-width="16"></circle>
+<!-- Groceries 40% -->
+<circle class="pie-segment-1 transition-all duration-500 hover:stroke-width-20 cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke-dasharray="251.2" stroke-dashoffset="150.72" stroke-linecap="round" stroke-width="16"></circle>
+<!-- Transport 25% -->
+<circle class="pie-segment-2 transition-all duration-500 hover:stroke-width-20 cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke-dasharray="251.2" stroke-dashoffset="188.4" stroke-linecap="round" stroke-width="16" transform="rotate(144 50 50)"></circle>
+<!-- Dining 20% -->
+<circle class="pie-segment-3 transition-all duration-500 hover:stroke-width-20 cursor-pointer" cx="50" cy="50" fill="transparent" r="40" stroke-dasharray="251.2" stroke-dashoffset="200.96" stroke-linecap="round" stroke-width="16" transform="rotate(234 50 50)"></circle>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center flex-col">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">8,400</span>
+<span class="font-label-sm text-label-sm text-silver-text">إجمالي (ج.م)</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Detailed List -->
+<section class="pb-stack-lg">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-stack-md font-semibold">تفاصيل التصنيفات</h2>
+<div class="space-y-3">
+<!-- Category 1 -->
+<div class="glass-panel rounded-xl p-4 active:scale-[0.98] transition-transform">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-indigo-savings/10 flex items-center justify-center text-indigo-savings">
+<svg class="h-5 w-5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">البقالة</div>
+<div class="font-label-sm text-label-sm text-silver-text">12 حركة</div>
+</div>
+</div>
+<div class="text-left">
+<div class="font-label-md text-label-md font-bold text-on-surface">1,200 ج.م</div>
+<div class="font-label-sm text-label-sm text-silver-text">40%</div>
+</div>
+</div>
+<div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
+<div class="bg-indigo-savings h-1.5 rounded-full" style="width: 40%"></div>
+</div>
+</div>
+<!-- Category 2 -->
+<div class="glass-panel rounded-xl p-4 active:scale-[0.98] transition-transform">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+<svg class="h-5 w-5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">المواصلات</div>
+<div class="font-label-sm text-label-sm text-silver-text">8 حركات</div>
+</div>
+</div>
+<div class="text-left">
+<div class="font-label-md text-label-md font-bold text-on-surface">850 ج.م</div>
+<div class="font-label-sm text-label-sm text-silver-text">25%</div>
+</div>
+</div>
+<div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
+<div class="bg-primary h-1.5 rounded-full" style="width: 25%"></div>
+</div>
+</div>
+<!-- Category 3 -->
+<div class="glass-panel rounded-xl p-4 active:scale-[0.98] transition-transform">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-rose-expense/10 flex items-center justify-center text-rose-expense">
+<svg class="h-5 w-5" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.701 2.701 0 00-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9v-2a2 2 0 00-2-2H8a2 2 0 00-2 2v2h12z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">المطاعم</div>
+<div class="font-label-sm text-label-sm text-silver-text">5 حركات</div>
+</div>
+</div>
+<div class="text-left">
+<div class="font-label-md text-label-md font-bold text-on-surface">600 ج.م</div>
+<div class="font-label-sm text-label-sm text-silver-text">20%</div>
+</div>
+</div>
+<div class="w-full bg-surface-container rounded-full h-1.5 overflow-hidden">
+<div class="bg-rose-expense h-1.5 rounded-full" style="width: 20%"></div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Bottom Nav (Mobile Only) -->
+<nav class="md:hidden bg-charcoal-surface/80 dark:bg-charcoal-surface/80 backdrop-blur-2xl border-t border-glass-border fixed bottom-0 w-full z-50 rounded-t-xl shadow-lg flex flex-row-reverse justify-around items-center w-full px-4 py-3 pb-safe">
+<div class="flex flex-col items-center justify-center text-silver-text p-2 hover:text-primary active:scale-90 transition-all duration-200 cursor-pointer">
+<svg class="h-6 w-6" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<div class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-xl p-2 active:scale-90 transition-all duration-200 cursor-pointer">
+<svg class="h-6 w-6" fill="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 9h4v11H4zm12 4h4v7h-4zm-6-9h4v16h-4z"></path>
+</svg>
+</div>
+<div class="flex flex-col items-center justify-center text-silver-text p-2 hover:text-primary active:scale-90 transition-all duration-200 cursor-pointer">
+<svg class="h-6 w-6" fill="none" stroke="currentColor" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</nav>
+</body></html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+
+<html class="dark" dir="rtl" lang="ar"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>تسجيل مصروف</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-secondary-fixed": "#400010",
+                        "primary": "#4edea3",
+                        "surface": "#131313",
+                        "primary-fixed": "#6ffbbe",
+                        "surface-container-highest": "#353534",
+                        "on-error-container": "#ffdad6",
+                        "rose-expense": "#FB7185",
+                        "on-secondary": "#67001f",
+                        "on-surface": "#e5e2e1",
+                        "on-primary-fixed": "#002113",
+                        "charcoal-surface": "#171717",
+                        "tertiary-fixed-dim": "#c0c1ff",
+                        "silver-text": "#A3A3A3",
+                        "inverse-on-surface": "#313030",
+                        "obsidian-base": "#0A0A0A",
+                        "surface-container": "#201f1f",
+                        "on-primary": "#003824",
+                        "on-secondary-fixed-variant": "#891933",
+                        "emerald-income": "#10B981",
+                        "slate-muted": "#262626",
+                        "error": "#ffb4ab",
+                        "outline-variant": "#3c4a42",
+                        "on-tertiary-container": "#1d17b2",
+                        "on-primary-container": "#00422b",
+                        "indigo-savings": "#6366F1",
+                        "surface-dim": "#131313",
+                        "on-background": "#e5e2e1",
+                        "surface-bright": "#3a3939",
+                        "inverse-surface": "#e5e2e1",
+                        "secondary-fixed-dim": "#ffb2b9",
+                        "secondary-fixed": "#ffdadc",
+                        "error-container": "#93000a",
+                        "glass-border": "rgba(255, 255, 255, 0.08)",
+                        "on-primary-fixed-variant": "#005236",
+                        "secondary-container": "#891933",
+                        "tertiary-container": "#9699ff",
+                        "secondary": "#ffb2b9",
+                        "primary-container": "#10b981",
+                        "outline": "#86948a",
+                        "background": "#131313",
+                        "on-error": "#690005",
+                        "on-surface-variant": "#bbcabf",
+                        "surface-container-low": "#1c1b1b",
+                        "on-tertiary": "#1000a9",
+                        "on-tertiary-fixed-variant": "#2f2ebe",
+                        "inverse-primary": "#006c49",
+                        "surface-tint": "#4edea3",
+                        "surface-variant": "#353534",
+                        "surface-container-lowest": "#0e0e0e",
+                        "on-tertiary-fixed": "#07006c",
+                        "surface-container-high": "#2a2a2a",
+                        "tertiary-fixed": "#e1e0ff",
+                        "primary-fixed-dim": "#4edea3",
+                        "tertiary": "#c0c1ff",
+                        "on-secondary-container": "#ff97a3"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "container-padding-desktop": "40px",
+                        "container-padding-mobile": "20px",
+                        "gutter": "16px",
+                        "section-gap": "48px",
+                        "stack-lg": "24px",
+                        "stack-md": "12px",
+                        "base": "8px",
+                        "stack-sm": "4px"
+                    },
+                    "fontFamily": {
+                        "label-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "amount-display": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-md": ["IBM Plex Sans Arabic"],
+                        "label-md": ["Inter"],
+                        "body-lg": ["IBM Plex Sans Arabic"]
+                    },
+                    "fontSize": {
+                        "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+                        "headline-lg-mobile": ["28px", { "lineHeight": "36px", "fontWeight": "600" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "amount-display": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        /* Custom styles to hide number input arrows and scrollbars */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-obsidian-base text-on-surface min-h-screen antialiased selection:bg-primary/30 font-body-md overflow-x-hidden md:flex md:justify-center md:items-center">
+<!-- Top Navigation App Bar (Mobile Only) -->
+<header class="fixed top-0 w-full z-50 bg-obsidian-base/60 dark:bg-obsidian-base/60 backdrop-blur-xl border-b border-glass-border md:hidden">
+<div class="flex flex-row-reverse justify-between items-center px-container-mobile h-16 w-full">
+<button aria-label="Close" class="text-on-surface-variant hover:bg-charcoal-surface/50 p-2 rounded-full active:scale-95 transition-transform" onclick="window.history.back()">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+<h1 class="font-headline-md text-headline-md font-bold text-primary">تسجيل مصروف</h1>
+<div class="w-10"></div> <!-- Spacer for centering -->
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="w-full md:max-w-md pt-24 pb-32 md:py-12 px-container-mobile md:bg-charcoal-surface md:rounded-3xl md:border md:border-glass-border md:shadow-2xl">
+<!-- Desktop Header (Hidden on Mobile) -->
+<div class="hidden md:flex justify-between items-center mb-section-gap">
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-surface">تسجيل مصروف</h1>
+<button aria-label="Close" class="text-on-surface-variant hover:bg-slate-muted/50 p-2 rounded-full transition-colors">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+<form class="space-y-section-gap">
+<!-- Amount Input Section -->
+<section class="flex flex-col items-center justify-center space-y-stack-sm">
+<label class="text-on-surface-variant font-label-md text-label-md" for="amount">المبلغ</label>
+<div class="relative flex items-center justify-center">
+<span class="absolute end-4 text-rose-expense font-amount-display text-amount-display opacity-80">ر.س</span>
+<input autofocus="" class="bg-transparent border-none text-center font-amount-display text-display-lg text-rose-expense placeholder-rose-expense/30 focus:ring-0 focus:outline-none w-full max-w-[250px]" id="amount" name="amount" placeholder="0.00" type="number"/>
+</div>
+</section>
+<!-- Details Section -->
+<section class="space-y-stack-lg bg-charcoal-surface md:bg-transparent rounded-2xl p-6 md:p-0 border border-glass-border md:border-none">
+<!-- Description -->
+<div class="space-y-stack-sm">
+<label class="text-on-surface-variant font-label-md text-label-md" for="description">الوصف</label>
+<div class="relative">
+<span class="absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none material-symbols-outlined" data-icon="edit">edit</span>
+<input class="w-full bg-slate-muted/50 border border-glass-border rounded-xl py-3 ps-12 pe-4 text-on-surface placeholder-silver-text focus:border-indigo-savings focus:ring-1 focus:ring-indigo-savings transition-all font-body-md text-body-md" id="description" placeholder="ماذا اشتريت؟" type="text"/>
+</div>
+</div>
+<!-- Category Selector (Horizontal Scroll) -->
+<div class="space-y-stack-sm">
+<label class="text-on-surface-variant font-label-md text-label-md">التصنيف</label>
+<div class="flex overflow-x-auto hide-scrollbar gap-3 pb-2 -mx-container-mobile px-container-mobile md:mx-0 md:px-0">
+<!-- Selected Chip -->
+<label class="flex-shrink-0 cursor-pointer">
+<input checked="" class="peer sr-only" name="category" type="radio" value="groceries"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-glass-border bg-charcoal-surface peer-checked:bg-primary/20 peer-checked:border-primary peer-checked:text-primary text-on-surface-variant transition-all">
+<span class="material-symbols-outlined text-[20px]" data-icon="shopping_cart">shopping_cart</span>
+<span class="font-label-md text-label-md">بقالة</span>
+</div>
+</label>
+<!-- Unselected Chips -->
+<label class="flex-shrink-0 cursor-pointer">
+<input class="peer sr-only" name="category" type="radio" value="electricity"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-glass-border bg-charcoal-surface peer-checked:bg-primary/20 peer-checked:border-primary peer-checked:text-primary text-on-surface-variant transition-all">
+<span class="material-symbols-outlined text-[20px]" data-icon="bolt">bolt</span>
+<span class="font-label-md text-label-md">كهرباء</span>
+</div>
+</label>
+<label class="flex-shrink-0 cursor-pointer">
+<input class="peer sr-only" name="category" type="radio" value="travel"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-glass-border bg-charcoal-surface peer-checked:bg-primary/20 peer-checked:border-primary peer-checked:text-primary text-on-surface-variant transition-all">
+<span class="material-symbols-outlined text-[20px]" data-icon="flight">flight</span>
+<span class="font-label-md text-label-md">سفر</span>
+</div>
+</label>
+<label class="flex-shrink-0 cursor-pointer">
+<input class="peer sr-only" name="category" type="radio" value="dining"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-glass-border bg-charcoal-surface peer-checked:bg-primary/20 peer-checked:border-primary peer-checked:text-primary text-on-surface-variant transition-all">
+<span class="material-symbols-outlined text-[20px]" data-icon="restaurant">restaurant</span>
+<span class="font-label-md text-label-md">مطاعم</span>
+</div>
+</label>
+<label class="flex-shrink-0 cursor-pointer">
+<input class="peer sr-only" name="category" type="radio" value="other"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-glass-border bg-charcoal-surface peer-checked:bg-primary/20 peer-checked:border-primary peer-checked:text-primary text-on-surface-variant transition-all">
+<span class="material-symbols-outlined text-[20px]" data-icon="more_horiz">more_horiz</span>
+<span class="font-label-md text-label-md">أخرى</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Date and Time Picker -->
+<div class="grid grid-cols-2 gap-4">
+<div class="space-y-stack-sm">
+<label class="text-on-surface-variant font-label-md text-label-md" for="date">التاريخ</label>
+<div class="relative">
+<span class="absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none material-symbols-outlined" data-icon="calendar_today">calendar_today</span>
+<input class="w-full bg-slate-muted/50 border border-glass-border rounded-xl py-3 ps-12 pe-4 text-on-surface focus:border-indigo-savings focus:ring-1 focus:ring-indigo-savings transition-all font-body-md text-body-md appearance-none" id="date" type="date"/>
+</div>
+</div>
+<div class="space-y-stack-sm">
+<label class="text-on-surface-variant font-label-md text-label-md" for="time">الوقت</label>
+<div class="relative">
+<span class="absolute start-4 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none material-symbols-outlined" data-icon="schedule">schedule</span>
+<input class="w-full bg-slate-muted/50 border border-glass-border rounded-xl py-3 ps-12 pe-4 text-on-surface focus:border-indigo-savings focus:ring-1 focus:ring-indigo-savings transition-all font-body-md text-body-md appearance-none" id="time" type="time"/>
+</div>
+</div>
+</div>
+<!-- Add Receipt Upload -->
+<div class="space-y-stack-sm pt-2">
+<button class="w-full flex items-center justify-center gap-2 bg-transparent border border-dashed border-glass-border hover:border-primary/50 text-silver-text hover:text-primary rounded-xl py-4 transition-all duration-200 group" type="button">
+<span class="material-symbols-outlined group-hover:scale-110 transition-transform" data-icon="add_a_photo">add_a_photo</span>
+<span class="font-label-md text-label-md">إضافة إيصال</span>
+</button>
+</div>
+</section>
+</form>
+</main>
+<!-- Bottom Action Button (Fixed on Mobile, absolute on desktop container) -->
+<div class="fixed bottom-0 left-0 w-full p-container-mobile bg-obsidian-base/80 backdrop-blur-2xl border-t border-glass-border md:static md:bg-transparent md:border-none md:p-0 md:mt-8 md:max-w-md mx-auto z-50">
+<button class="w-full bg-primary text-obsidian-base font-label-md text-label-md font-bold rounded-xl py-4 flex items-center justify-center gap-2 active:scale-95 transition-transform shadow-lg shadow-primary/20 hover:shadow-primary/40" type="submit">
+<span class="material-symbols-outlined" data-icon="check_circle" data-weight="fill">check_circle</span>
+<span>حفظ المصروف</span>
+</button>
+</div>
+<script>
+        // Set default date and time
+        document.addEventListener('DOMContentLoaded', () => {
+            const now = new Date();
+            
+            // Format date as YYYY-MM-DD
+            const dateInput = document.getElementById('date');
+            if(dateInput) {
+                dateInput.value = now.toISOString().split('T')[0];
+            }
+            
+            // Format time as HH:MM
+            const timeInput = document.getElementById('time');
+            if(timeInput) {
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                timeInput.value = `${hours}:${minutes}`;
+            }
+        });
+    </script>
+</body></html>
