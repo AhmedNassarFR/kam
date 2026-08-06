@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -49,7 +50,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      locale: const Locale('ar'),
+      locale: Localizations.localeOf(context),
     );
 
     if (pickedRange != null) {
@@ -62,20 +63,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+    final currentLocale = Localizations.localeOf(context).languageCode;
     final filter = ref.watch(reportsFilterProvider);
     final reportsState = ref.watch(reportsStateProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('التقارير والإحصائيات'),
+        title: Text(localizations.reportsAndStatistics),
         actions: [
           IconButton(
             icon: const Icon(Icons.file_download_rounded),
             onPressed: () {
               if (reportsState.transactions.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('لا توجد معاملات لتصديرها'),
+                  SnackBar(
+                    content: Text(localizations.noTransactionsToExport),
                     backgroundColor: AppColors.warning,
                   ),
                 );
@@ -107,16 +110,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        reverse: true, // RTL flow
+                        reverse: true,
                         child: Row(
                           children: [
-                            // Custom Date range selector chip
                             FilterChip(
                               label: Text(
                                 filter.timeRange == ReportsTimeRange.custom &&
                                         filter.customStartDate != null
-                                    ? '${DateFormatter.formatDate(filter.customStartDate!, locale: 'ar')} - ${DateFormatter.formatDate(filter.customEndDate!, locale: 'ar')}'
-                                    : 'مخصص 📅',
+                                    ? '${DateFormatter.formatDate(filter.customStartDate!, locale: currentLocale)} - ${DateFormatter.formatDate(filter.customEndDate!, locale: currentLocale)}'
+                                    : localizations.customDateRange,
                               ),
                               selected: filter.timeRange == ReportsTimeRange.custom,
                               onSelected: (_) => _selectCustomDateRange(context),
@@ -124,7 +126,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
-                              label: const Text('سنوي'),
+                              label: Text(localizations.yearly),
                               selected: filter.timeRange == ReportsTimeRange.yearly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
@@ -133,7 +135,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
-                              label: const Text('شهري'),
+                              label: Text(localizations.monthly),
                               selected: filter.timeRange == ReportsTimeRange.monthly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
@@ -142,7 +144,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
-                              label: const Text('أسبوعي'),
+                              label: Text(localizations.weekly),
                               selected: filter.timeRange == ReportsTimeRange.weekly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
@@ -151,7 +153,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
-                              label: const Text('يومي'),
+                              label: Text(localizations.daily),
                               selected: filter.timeRange == ReportsTimeRange.today,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
@@ -178,7 +180,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   child: Column(
                                     children: [
                                       Text(
-                                        'إجمالي المصروفات',
+                                        localizations.totalExpenses,
                                         style: AppTextStyles.labelMedium.copyWith(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -193,7 +195,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                           color: AppColors.expense,
                                           fontWeight: FontWeight.bold,
                                         ),
-                                        textDirection: TextDirection.rtl,
+                                        textDirection: TextDirection.ltr,
                                       ),
                                     ],
                                   ),
@@ -210,7 +212,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   child: Column(
                                     children: [
                                       Text(
-                                        'إجمالي الدخل',
+                                        localizations.totalIncomeReport,
                                         style: AppTextStyles.labelMedium.copyWith(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -225,7 +227,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                           color: AppColors.income,
                                           fontWeight: FontWeight.bold,
                                         ),
-                                        textDirection: TextDirection.rtl,
+                                        textDirection: TextDirection.ltr,
                                       ),
                                     ],
                                   ),
@@ -246,10 +248,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                         ? AppColors.income
                                         : AppColors.expense,
                                   ),
-                                  textDirection: TextDirection.rtl,
+                                  textDirection: TextDirection.ltr,
                                 ),
                                 Text(
-                                  'صافي التوفير بالفترة',
+                                  localizations.netSavings,
                                   style: AppTextStyles.bodyMedium.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: Theme.of(context)
@@ -283,9 +285,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           labelColor: Theme.of(context).colorScheme.onSurface,
                           unselectedLabelColor:
                               Theme.of(context).colorScheme.onSurfaceVariant,
-                          tabs: const [
-                            Tab(text: 'التصنيفات الدائرية'),
-                            Tab(text: 'النشاط والأعمدة'),
+                          tabs: [
+                            Tab(text: localizations.categoryDistribution),
+                            Tab(text: localizations.activityChart),
                           ],
                         ),
                       ),
@@ -330,7 +332,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            'المعاملات والتفاصيل',
+                            localizations.transactionsAndDetails,
                             style: AppTextStyles.titleMedium.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -340,7 +342,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           // Search TextField
                           AppTextField(
                             controller: _searchController,
-                            hint: 'ابحث عن وصف أو قيمة المعاملة...',
+                            hint: localizations.searchHint,
                             prefixIcon: Icons.search_rounded,
                             onChanged: (val) => ref
                                 .read(reportsFilterProvider.notifier)
@@ -352,10 +354,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              // Left: Action icons to toggle sort criteria
                               Row(
                                 children: [
-                                  // Asc/Desc toggler
                                   IconButton(
                                     icon: Icon(
                                       filter.sortAscending
@@ -369,10 +369,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
 
-                                  // Date/Amount toggler chip
                                   ChoiceChip(
                                     label: Text(
-                                      filter.sortByAmount ? 'ترتيب بالمبلغ' : 'ترتيب بالتاريخ',
+                                      filter.sortByAmount ? localizations.sortByAmount : localizations.sortByDate,
                                       style: AppTextStyles.labelSmall,
                                     ),
                                     selected: true,
@@ -383,11 +382,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                 ],
                               ),
 
-                              // Right: Income/Expense/All toggler filter
                               Row(
                                 children: [
                                   ChoiceChip(
-                                    label: const Text('مصروفات'),
+                                    label: Text(localizations.expensesFilter),
                                     selected: filter.kind == TransactionKind.expense,
                                     onSelected: (selected) {
                                       ref
@@ -397,7 +395,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   ChoiceChip(
-                                    label: const Text('دخل'),
+                                    label: Text(localizations.incomeFilter),
                                     selected: filter.kind == TransactionKind.income,
                                     onSelected: (selected) {
                                       ref
@@ -407,7 +405,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   ChoiceChip(
-                                    label: const Text('الكل'),
+                                    label: Text(localizations.all),
                                     selected: filter.kind == null,
                                     onSelected: (selected) {
                                       if (selected) {
@@ -428,12 +426,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
                   // ── Listing Filtered Transactions ─────────────────────────
                   reportsState.transactions.isEmpty
-                      ? const SliverFillRemaining(
+                      ? SliverFillRemaining(
                           hasScrollBody: false,
                           child: Center(
                             child: Padding(
-                              padding: EdgeInsets.all(AppSpacing.xl),
-                              child: Text('لا توجد معاملات تطابق الفلاتر المحددة.'),
+                              padding: const EdgeInsets.all(AppSpacing.xl),
+                              child: Text(localizations.noMatchingTransactions),
                             ),
                           ),
                         )

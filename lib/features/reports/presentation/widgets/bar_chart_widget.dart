@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
@@ -17,12 +18,14 @@ class BarChartWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     if (timelineData.isEmpty) {
       return Container(
         height: 200,
         alignment: Alignment.center,
         child: Text(
-          'لا توجد بيانات كافية لعرض الرسم البياني للأعمدة',
+          localizations.noExpensesForChart,
           style: AppTextStyles.bodyMedium.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -30,7 +33,6 @@ class BarChartWidget extends StatelessWidget {
       );
     }
 
-    // Limit to the most recent 7 data points to fit the screen size nicely
     final dataPoints = timelineData.length > 7
         ? timelineData.sublist(timelineData.length - 7)
         : timelineData;
@@ -40,14 +42,12 @@ class BarChartWidget extends StatelessWidget {
       return BarChartGroupData(
         x: index,
         barRods: [
-          // Expense Rod (Coral Red)
           BarChartRodData(
             toY: pt.expense,
             color: AppColors.expense,
             width: 8,
             borderRadius: const BorderRadius.all(Radius.circular(4)),
           ),
-          // Income Rod (Green)
           BarChartRodData(
             toY: pt.income,
             color: AppColors.income,
@@ -60,18 +60,16 @@ class BarChartWidget extends StatelessWidget {
 
     return Column(
       children: [
-        // Legend indicators
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _buildLegendItem(context, 'المصروفات', AppColors.expense),
+            _buildLegendItem(context, localizations.expenses, AppColors.expense),
             const SizedBox(width: AppSpacing.xl),
-            _buildLegendItem(context, 'الدخل', AppColors.income),
+            _buildLegendItem(context, localizations.income, AppColors.income),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
 
-        // Grouped Bar Chart
         SizedBox(
           height: 220,
           child: BarChart(
@@ -85,7 +83,7 @@ class BarChartWidget extends StatelessWidget {
                   getTooltipItem: (group, groupIndex, rod, rodIndex) {
                     final isIncome = rodIndex == 1;
                     return BarTooltipItem(
-                      '${isIncome ? 'دخل' : 'مصروف'}\n${rod.toY.toStringAsFixed(1)} ج.م',
+                      '${isIncome ? localizations.income : localizations.expense}\n${rod.toY.toStringAsFixed(1)} ${localizations.currencySymbol}',
                       AppTextStyles.labelSmall.copyWith(
                         color: isIncome ? AppColors.income : AppColors.expense,
                         fontWeight: FontWeight.bold,
@@ -108,7 +106,6 @@ class BarChartWidget extends StatelessWidget {
                         return const SizedBox.shrink();
                       }
                       final date = dataPoints[idx].date;
-                      // Format day name in Arabic
                       final label = DateFormat('dd/MM').format(date);
                       return SideTitleWidget(
                         meta: meta,
@@ -159,11 +156,11 @@ class BarChartWidget extends StatelessWidget {
   }
 
   double _calculateMaxY(List<TimelineDataPoint> points) {
-    double max = 100.0; // minimum scale fallback
+    double max = 100.0;
     for (final pt in points) {
       if (pt.income > max) max = pt.income;
       if (pt.expense > max) max = pt.expense;
     }
-    return max * 1.15; // add 15% padding
+    return max * 1.15;
   }
 }

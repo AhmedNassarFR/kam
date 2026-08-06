@@ -140,6 +140,12 @@ abstract class AppLocalizations {
   /// **'Expense'**
   String get expense;
 
+  /// No description provided for @expenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get expenses;
+
   /// No description provided for @savings.
   ///
   /// In en, this message translates to:
@@ -443,7 +449,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPreferences.
   ///
   /// In en, this message translates to:
-  /// **'Preferences & Apperance'**
+  /// **'Preferences & Appearance'**
   String get settingsPreferences;
 
   /// No description provided for @day.
@@ -656,6 +662,18 @@ abstract class AppLocalizations {
   /// **'Welcome'**
   String get welcome;
 
+  /// No description provided for @welcomeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome Back 👋'**
+  String get welcomeBack;
+
+  /// No description provided for @valuedGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Valued Guest'**
+  String get valuedGuest;
+
   /// No description provided for @newExpense.
   ///
   /// In en, this message translates to:
@@ -865,6 +883,390 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search for description or amount...'**
   String get searchHint;
+
+  /// No description provided for @totalBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Balance'**
+  String get totalBalance;
+
+  /// No description provided for @showAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All'**
+  String get showAll;
+
+  /// No description provided for @recordFirstTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record First Transaction'**
+  String get recordFirstTransaction;
+
+  /// No description provided for @loginFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Login failed: {error}'**
+  String loginFailed(Object error);
+
+  /// No description provided for @welcomeToKam.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Kam'**
+  String get welcomeToKam;
+
+  /// No description provided for @trackYourMoney.
+  ///
+  /// In en, this message translates to:
+  /// **'Track your money in seconds with absolute simplicity'**
+  String get trackYourMoney;
+
+  /// No description provided for @signInToSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save your data and sync automatically'**
+  String get signInToSave;
+
+  /// No description provided for @versionInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Version 1.0.0'**
+  String get versionInfo;
+
+  /// No description provided for @selectDefaultCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Default Currency'**
+  String get selectDefaultCurrency;
+
+  /// No description provided for @selectAppTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Select App Theme'**
+  String get selectAppTheme;
+
+  /// No description provided for @selectAppLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Select App Language'**
+  String get selectAppLanguage;
+
+  /// No description provided for @lightTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Light Theme'**
+  String get lightTheme;
+
+  /// No description provided for @darkThemeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark Theme (Default)'**
+  String get darkThemeDefault;
+
+  /// No description provided for @systemTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow System Settings'**
+  String get systemTheme;
+
+  /// No description provided for @dayOfMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} of the month'**
+  String dayOfMonth(Object day);
+
+  /// No description provided for @reportsAndStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports & Statistics'**
+  String get reportsAndStatistics;
+
+  /// No description provided for @noTransactionsToExport.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions to export'**
+  String get noTransactionsToExport;
+
+  /// No description provided for @totalExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Expenses'**
+  String get totalExpenses;
+
+  /// No description provided for @totalIncomeReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Income'**
+  String get totalIncomeReport;
+
+  /// No description provided for @categoryDistribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Distribution'**
+  String get categoryDistribution;
+
+  /// No description provided for @activityChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Chart'**
+  String get activityChart;
+
+  /// No description provided for @transactionsAndDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions & Details'**
+  String get transactionsAndDetails;
+
+  /// No description provided for @sortByAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by Amount'**
+  String get sortByAmount;
+
+  /// No description provided for @sortByDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by Date'**
+  String get sortByDate;
+
+  /// No description provided for @expensesFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses'**
+  String get expensesFilter;
+
+  /// No description provided for @incomeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get incomeFilter;
+
+  /// No description provided for @noMatchingTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions match the selected filters.'**
+  String get noMatchingTransactions;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get saveChanges;
+
+  /// No description provided for @saveExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Expense ✓'**
+  String get saveExpense;
+
+  /// No description provided for @saveIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Income ✓'**
+  String get saveIncome;
+
+  /// No description provided for @deleteTransaction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Transaction'**
+  String get deleteTransaction;
+
+  /// No description provided for @deleteTransactionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this transaction? This action cannot be undone.'**
+  String get deleteTransactionConfirm;
+
+  /// No description provided for @transactionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description or transaction title'**
+  String get transactionDescription;
+
+  /// No description provided for @expenseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Morning Coffee'**
+  String get expenseHint;
+
+  /// No description provided for @incomeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Monthly Salary'**
+  String get incomeHint;
+
+  /// No description provided for @currencySymbol.
+  ///
+  /// In en, this message translates to:
+  /// **'EGP'**
+  String get currencySymbol;
+
+  /// No description provided for @noCategoriesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No categories yet.'**
+  String get noCategoriesYet;
+
+  /// No description provided for @categoryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Category deleted successfully'**
+  String get categoryDeleted;
+
+  /// No description provided for @errorLoadingCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading categories: {error}'**
+  String errorLoadingCategories(Object error);
+
+  /// No description provided for @selectCategoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Category'**
+  String get selectCategoryTitle;
+
+  /// No description provided for @addNewCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Add New Category'**
+  String get addNewCategory;
+
+  /// No description provided for @errorLoadingData.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading data: {error}'**
+  String errorLoadingData(Object error);
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String exportFailed(Object error);
+
+  /// No description provided for @exportPdfReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as PDF Report'**
+  String get exportPdfReport;
+
+  /// No description provided for @exportExcelReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as Excel (.xlsx)'**
+  String get exportExcelReport;
+
+  /// No description provided for @exportCSVReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as CSV'**
+  String get exportCSVReport;
+
+  /// No description provided for @noExpensesForChart.
+  ///
+  /// In en, this message translates to:
+  /// **'No expenses to display in the pie chart'**
+  String get noExpensesForChart;
+
+  /// No description provided for @noDataForBarChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough data to display the bar chart'**
+  String get noDataForBarChart;
+
+  /// No description provided for @amountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 250'**
+  String get amountHint;
+
+  /// No description provided for @addReceiptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Receipt Image'**
+  String get addReceiptTitle;
+
+  /// No description provided for @addReceiptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Receipt'**
+  String get addReceiptHint;
+
+  /// No description provided for @fieldRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'{fieldName} is required'**
+  String fieldRequired(Object fieldName);
+
+  /// No description provided for @amountRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount is required'**
+  String get amountRequired;
+
+  /// No description provided for @enterValidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid number'**
+  String get enterValidNumber;
+
+  /// No description provided for @amountMustBePositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount must be greater than zero'**
+  String get amountMustBePositive;
+
+  /// No description provided for @amountTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount is too large'**
+  String get amountTooLarge;
+
+  /// No description provided for @titleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Title is required'**
+  String get titleRequired;
+
+  /// No description provided for @titleTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Title is too long (max 100 characters)'**
+  String get titleTooLong;
+
+  /// No description provided for @descriptionTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Description is too long (max 500 characters)'**
+  String get descriptionTooLong;
+
+  /// No description provided for @emailRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Email is required'**
+  String get emailRequired;
+
+  /// No description provided for @emailInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid email address'**
+  String get emailInvalid;
+
+  /// No description provided for @selectCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a currency'**
+  String get selectCurrency;
+
+  /// No description provided for @unknownCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown currency'**
+  String get unknownCurrency;
+
+  /// No description provided for @fieldEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Field is required'**
+  String get fieldEmpty;
 }
 
 class _AppLocalizationsDelegate

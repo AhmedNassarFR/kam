@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/text_styles.dart';
@@ -12,6 +13,7 @@ class QuickActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
     return Row(
       children: [
         // ── Add Income (Green) ──────────────────────────────────────────────
@@ -42,7 +44,7 @@ class QuickActionButtons extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    'تسجيل دخل',
+                    localizations.newIncome,
                     style: AppTextStyles.buttonText.copyWith(
                       color: Colors.white,
                     ),
@@ -82,7 +84,7 @@ class QuickActionButtons extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    'تسجيل مصروف',
+                    localizations.newExpense,
                     style: AppTextStyles.buttonText.copyWith(
                       color: Colors.white,
                     ),

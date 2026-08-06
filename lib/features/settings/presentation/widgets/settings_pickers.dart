@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/radius.dart';
@@ -10,18 +11,19 @@ import '../providers/settings_provider.dart';
 class CurrencyPickerSheet extends ConsumerWidget {
   const CurrencyPickerSheet({super.key});
 
-  static const _currencies = [
-    ('EGP', 'جنيه مصري (EGP)'),
-    ('USD', 'دولار أمريكي (USD)'),
-    ('EUR', 'يورو (EUR)'),
-    ('SAR', 'ريال سعودي (SAR)'),
-    ('AED', 'درهم إماراتي (AED)'),
-    ('KWD', 'دينار كويتي (KWD)'),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final currentCurrency = ref.watch(settingsNotifierProvider).currency;
+
+    final currencies = [
+      ('EGP', '${localizations.currencySymbol} (EGP)'),
+      ('USD', 'USD'),
+      ('EUR', 'EUR'),
+      ('SAR', 'SAR'),
+      ('AED', 'AED'),
+      ('KWD', 'KWD'),
+    ];
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -42,13 +44,13 @@ class CurrencyPickerSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'اختر العملة الافتراضية',
+                  localizations.selectDefaultCurrency,
                   style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            ..._currencies.map((currency) {
+            ...currencies.map((currency) {
               final code = currency.$1;
               final label = currency.$2;
               final isSelected = code == currentCurrency;
@@ -77,6 +79,7 @@ class ThemePickerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final currentTheme = ref.watch(settingsNotifierProvider).themeMode;
 
     return Container(
@@ -98,7 +101,7 @@ class ThemePickerSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'اختر مظهر التطبيق',
+                  localizations.selectAppTheme,
                   style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -108,7 +111,7 @@ class ThemePickerSheet extends ConsumerWidget {
               trailing: currentTheme == AppThemeMode.light
                   ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
-              title: const Text('المظهر الفاتح', textAlign: TextAlign.right),
+              title: Text(localizations.lightTheme, textAlign: TextAlign.right),
               onTap: () {
                 ref.read(settingsNotifierProvider.notifier).updateTheme(AppThemeMode.light);
                 Navigator.pop(context);
@@ -118,7 +121,7 @@ class ThemePickerSheet extends ConsumerWidget {
               trailing: currentTheme == AppThemeMode.dark
                   ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
-              title: const Text('المظهر الداكن (الافتراضي)', textAlign: TextAlign.right),
+              title: Text(localizations.darkThemeDefault, textAlign: TextAlign.right),
               onTap: () {
                 ref.read(settingsNotifierProvider.notifier).updateTheme(AppThemeMode.dark);
                 Navigator.pop(context);
@@ -128,7 +131,7 @@ class ThemePickerSheet extends ConsumerWidget {
               trailing: currentTheme == AppThemeMode.system
                   ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
-              title: const Text('حسب إعدادات النظام', textAlign: TextAlign.right),
+              title: Text(localizations.systemTheme, textAlign: TextAlign.right),
               onTap: () {
                 ref.read(settingsNotifierProvider.notifier).updateTheme(AppThemeMode.system);
                 Navigator.pop(context);
@@ -147,6 +150,7 @@ class LanguagePickerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final currentLang = ref.watch(settingsNotifierProvider).language;
 
     return Container(
@@ -168,7 +172,7 @@ class LanguagePickerSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'اختر لغة التطبيق',
+                  localizations.selectAppLanguage,
                   style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -178,7 +182,7 @@ class LanguagePickerSheet extends ConsumerWidget {
               trailing: currentLang == AppLanguage.arabic
                   ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
-              title: const Text('العربية', textAlign: TextAlign.right),
+              title: Text(localizations.arabic, textAlign: TextAlign.right),
               onTap: () {
                 ref.read(settingsNotifierProvider.notifier).updateLanguage(AppLanguage.arabic);
                 Navigator.pop(context);
@@ -188,7 +192,7 @@ class LanguagePickerSheet extends ConsumerWidget {
               trailing: currentLang == AppLanguage.english
                   ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                   : null,
-              title: const Text('English', textAlign: TextAlign.right),
+              title: Text(localizations.english, textAlign: TextAlign.right),
               onTap: () {
                 ref.read(settingsNotifierProvider.notifier).updateLanguage(AppLanguage.english);
                 Navigator.pop(context);
@@ -207,6 +211,7 @@ class FirstDayPickerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final currentDay = ref.watch(settingsNotifierProvider).firstDayOfMonth;
 
     return Container(
@@ -228,14 +233,14 @@ class FirstDayPickerSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'بداية الدورة المالية',
+                  localizations.firstDayOfMonth,
                   style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'حدد اليوم الأول لبداية احتساب ميزانيتك الشهرية وتلقي الرواتب.',
+              localizations.firstDayOfMonthDesc,
               style: AppTextStyles.labelSmall.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -254,7 +259,7 @@ class FirstDayPickerSheet extends ConsumerWidget {
                     trailing: isSelected
                         ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary)
                         : null,
-                    title: Text('يوم $day من الشهر', textAlign: TextAlign.right),
+                    title: Text(localizations.dayOfMonth(day), textAlign: TextAlign.right),
                     onTap: () {
                       ref.read(settingsNotifierProvider.notifier).updateFirstDay(day);
                       Navigator.pop(context);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -41,7 +42,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
 
-  // Form State
+  late bool _isExpense;
   CategoryModel? _selectedCategory;
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
@@ -57,6 +58,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     _descriptionController = TextEditingController();
     _selectedDate = DateTime.now();
     _selectedTime = TimeOfDay.now();
+    _isExpense = widget.isExpense;
     _isEditMode = widget.transactionId != null;
 
     if (_isEditMode) {
@@ -76,22 +78,23 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final repo = getIt<ITransactionRepository>();
     final tx = await repo.getById(widget.transactionId!);
     if (tx != null && mounted) {
+      final isTxExpense = tx.kind == TransactionKind.expense;
       setState(() {
         _existingTransaction = tx;
+        _isExpense = isTxExpense;
         _amountController.text = tx.amount.toStringAsFixed(2);
         _titleController.text = tx.title;
         _descriptionController.text = tx.description ?? '';
         _selectedDate = tx.date;
         _selectedTime = TimeOfDay.fromDateTime(tx.date);
         _receiptLocalPath = tx.receiptLocalPath;
-        // Construct a temporary category model to show until fully matched
         _selectedCategory = CategoryModel(
           id: tx.categoryId,
           name: tx.categoryName ?? 'Other',
-          nameAr: tx.categoryName ?? 'أخرى',
+          nameAr: tx.categoryName ?? 'Other',
           colorValue: tx.categoryColor ?? 0xFF6C63FF,
           icon: tx.categoryIcon ?? Icons.category.codePoint.toString(),
-          kind: widget.isExpense ? CategoryKind.expense : CategoryKind.income,
+          kind: isTxExpense ? CategoryKind.expense : CategoryKind.income,
           sortOrder: 0,
           updatedAt: DateTime.now(),
         );
@@ -105,7 +108,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       initialDate: _selectedDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
-      locale: const Locale('ar'),
+      locale: Localizations.localeOf(context),
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
@@ -128,7 +131,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => CategoryPickerSheet(
-        kind: widget.isExpense ? CategoryKind.expense : CategoryKind.income,
+        kind: _isExpense ? CategoryKind.expense : CategoryKind.income,
         selectedCategoryId: _selectedCategory?.id,
         onSelected: (cat) => setState(() => _selectedCategory = cat),
       ),
@@ -137,10 +140,11 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) return;
+    final localizations = AppLocalizations.of(context)!;
     if (_selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('الرجاء اختيار تصنيف المعاملة'),
+        SnackBar(
+          content: Text(localizations.selectCategory),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -150,8 +154,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final amountValue = double.tryParse(_amountController.text) ?? 0.0;
     if (amountValue <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('الرجاء إدخال مبلغ صحيح أكبر من الصفر'),
+        SnackBar(
+          content: Text(localizations.enterValidAmount),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -162,7 +166,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final txId = _existingTransaction?.id ?? const Uuid().v4();
     final now = DateTime.now();
 
-    // Construct full DateTime from selected Date and Time
     final transactionDateTime = DateTime(
       _selectedDate.year,
       _selectedDate.month,
@@ -180,7 +183,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           ? null
           : _descriptionController.text.trim(),
       amount: amountValue,
-      kind: widget.isExpense ? TransactionKind.expense : TransactionKind.income,
+      kind: _isExpense ? TransactionKind.expense : TransactionKind.income,
       categoryId: _selectedCategory!.id,
       categoryName: _selectedCategory!.nameAr,
       categoryColor: _selectedCategory!.colorValue,
@@ -209,11 +212,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         payload: transaction.toJson(),
       );
 
-      // Track added event in analytics
       getIt<AnalyticsService>().logTransactionAdded(
         id: txId,
         amount: amountValue,
-        kind: widget.isExpense ? 'expense' : 'income',
+        kind: _isExpense ? 'expense' : 'income',
         category: _selectedCategory!.name,
       );
     }
@@ -224,22 +226,23 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   }
 
   Future<void> _deleteTransaction() async {
+    final localizations = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف المعاملة', textAlign: TextAlign.right),
-        content: const Text(
-          'هل أنت متأكد من حذف هذه المعاملة؟ لا يمكن التراجع عن هذا الإجراء.',
+        title: Text(localizations.deleteTransaction, textAlign: TextAlign.right),
+        content: Text(
+          localizations.deleteTransactionConfirm,
           textAlign: TextAlign.right,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: Text(localizations.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: AppColors.error)),
+            child: Text(localizations.delete, style: const TextStyle(color: AppColors.error)),
           ),
         ],
       ),
@@ -261,14 +264,15 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categoriesAsync = widget.isExpense
+    final localizations = AppLocalizations.of(context)!;
+    final currentLocale = Localizations.localeOf(context).languageCode;
+    final categoriesAsync = _isExpense
         ? ref.watch(expenseCategoriesProvider)
         : ref.watch(incomeCategoriesProvider);
 
     final submitLabel = _isEditMode
-        ? 'حفظ التعديلات'
-        : (widget.isExpense ? 'حفظ المصروف ✓' : 'حفظ الدخل ✓');
-
+        ? localizations.saveChanges
+        : (_isExpense ? localizations.saveExpense : localizations.saveIncome);
 
     return Scaffold(
       appBar: AppBar(
@@ -278,8 +282,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         ),
         title: Text(
           _isEditMode
-              ? 'تعديل المعاملة'
-              : (widget.isExpense ? 'تسجيل مصروف' : 'تسجيل دخل'),
+              ? localizations.editTransaction
+              : (_isExpense ? localizations.newExpense : localizations.newIncome),
         ),
         actions: [
           if (_isEditMode)
@@ -291,12 +295,13 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       ),
       body: categoriesAsync.when(
         data: (categories) {
-          // Pre-select first category if none chosen
           if (_selectedCategory == null && categories.isNotEmpty) {
             _selectedCategory = categories.first;
+          } else if (_selectedCategory != null &&
+              !categories.any((c) => c.id == _selectedCategory!.id)) {
+            _selectedCategory = categories.isNotEmpty ? categories.first : null;
           }
 
-          // Sublist of top 4 categories for horizontal chips
           final topCategories = categories.take(4).toList();
 
           return SafeArea(
@@ -307,48 +312,149 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    // ── Centered Large Amount Field ──────────────────────────
-                    const SizedBox(height: AppSpacing.md),
+                    // ── Transaction Type Selector (Expense vs Income) ───────
+                    Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
+                        borderRadius: AppRadius.card,
+                      ),
+                      padding: const EdgeInsets.all(4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                if (!_isExpense) {
+                                  setState(() {
+                                    _isExpense = true;
+                                    _selectedCategory = null;
+                                  });
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                                decoration: BoxDecoration(
+                                  color: _isExpense
+                                      ? AppColors.expense
+                                      : Colors.transparent,
+                                  borderRadius: AppRadius.button,
+                                ),
+                                alignment: Alignment.center,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.arrow_downward_rounded,
+                                      size: 18,
+                                      color: _isExpense
+                                          ? Colors.white
+                                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Text(
+                                      localizations.expensesFilter,
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                        color: _isExpense
+                                            ? Colors.white
+                                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                                        fontWeight: _isExpense ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                if (_isExpense) {
+                                  setState(() {
+                                    _isExpense = false;
+                                    _selectedCategory = null;
+                                  });
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                                decoration: BoxDecoration(
+                                  color: !_isExpense
+                                      ? AppColors.income
+                                      : Colors.transparent,
+                                  borderRadius: AppRadius.button,
+                                ),
+                                alignment: Alignment.center,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.arrow_upward_rounded,
+                                      size: 18,
+                                      color: !_isExpense
+                                          ? Colors.white
+                                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Text(
+                                      localizations.incomeFilter,
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                        color: !_isExpense
+                                            ? Colors.white
+                                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                                        fontWeight: !_isExpense ? FontWeight.bold : FontWeight.normal,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+
                     Text(
-                      'المبلغ',
+                      localizations.amount,
                       style: AppTextStyles.labelMedium.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.xs),
                     AppAmountField(
                       controller: _amountController,
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
-                          return 'الرجاء إدخال المبلغ';
+                          return localizations.enterAmount;
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: AppSpacing.xl2),
 
-                    // ── Title Input ──────────────────────────────────────────
                     AppTextField(
                       controller: _titleController,
-                      label: 'الوصف أو عنوان المعاملة',
-                      hint: widget.isExpense ? 'مثال: قهوة الصباح' : 'مثال: راتب شهري',
+                      label: localizations.transactionDescription,
+                      hint: _isExpense ? localizations.expenseHint : localizations.incomeHint,
                       prefixIcon: Icons.edit_note_rounded,
                       textInputAction: TextInputAction.next,
                     ),
                     const SizedBox(height: AppSpacing.md),
 
-                    // ── Description Input (Optional) ──────────────────────────
                     AppTextField(
                       controller: _descriptionController,
-                      label: 'تفاصيل إضافية (اختياري)',
-                      hint: 'أضف ملاحظات أو تفاصيل أكثر هنا...',
+                      label: localizations.optionalDetails,
+                      hint: localizations.detailsHint,
                       prefixIcon: Icons.notes_rounded,
                       maxLines: 2,
                     ),
                     const SizedBox(height: AppSpacing.xl2),
 
-                    // ── Category selection Row ───────────────────────────────
                     Text(
-                      'التصنيف',
+                      localizations.category,
                       style: AppTextStyles.titleMedium.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -356,21 +462,19 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     const SizedBox(height: AppSpacing.sm),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      reverse: true, // RTL flow
+                      reverse: true,
                       child: Row(
                         children: [
-                          // Trailing "More" chip
                           Padding(
                             padding: const EdgeInsets.only(left: AppSpacing.sm),
                             child: ChoiceChip(
-                              label: const Text('المزيد...'),
+                              label: Text(localizations.more),
                               selected: _selectedCategory != null &&
                                   !topCategories.contains(_selectedCategory),
                               onSelected: (_) => _showCategoryPicker(categories),
                             ),
                           ),
 
-                          // Top category chips
                           ...topCategories.map((cat) {
                             final isSelected = _selectedCategory?.id == cat.id;
                             final color = Color(cat.colorValue);
@@ -397,10 +501,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xl2),
 
-                    // ── Date and Time Pickers ─────────────────────────────────
                     Row(
                       children: [
-                        // Time selector
                         Expanded(
                           child: InkWell(
                             onTap: _selectTime,
@@ -431,7 +533,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                         ),
                         const SizedBox(width: AppSpacing.md),
 
-                        // Date selector
                         Expanded(
                           child: InkWell(
                             onTap: _selectDate,
@@ -452,7 +553,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                 children: [
                                   const Icon(Icons.calendar_today_rounded, size: 18),
                                   Text(
-                                    DateFormatter.formatDate(_selectedDate, locale: 'ar'),
+                                    DateFormatter.formatDate(_selectedDate, locale: currentLocale),
                                     style: AppTextStyles.bodyMedium,
                                   ),
                                 ],
@@ -464,9 +565,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xl2),
 
-                    // ── Receipt Picker Widget ────────────────────────────────
                     Text(
-                      'الإيصال والمرفقات',
+                      localizations.receiptAndAttachments,
                       style: AppTextStyles.titleMedium.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -479,7 +579,6 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
                     const SizedBox(height: AppSpacing.xl3),
 
-                    // ── Submit Button ────────────────────────────────────────
                     AppButton(
                       label: submitLabel,
                       variant: AppButtonVariant.primary,
@@ -496,7 +595,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           child: CircularProgressIndicator(),
         ),
         error: (err, _) => Center(
-          child: Text('خطأ في تحميل البيانات: $err'),
+          child: Text(localizations.errorLoadingData(err)),
         ),
       ),
     );

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/text_styles.dart';
+import '../theme/radius.dart';
+import '../theme/spacing.dart';
 
 /// Reusable styled text field for KAM forms.
 class AppTextField extends StatelessWidget {
@@ -98,15 +100,16 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// Amount text field with large typography for entering money amounts.
+/// Amount text field with styled container box and large typography for entering money amounts.
 class AppAmountField extends StatelessWidget {
   const AppAmountField({
     super.key,
     required this.controller,
-    this.currencySymbol = 'ج.م',
+    this.currencySymbol = 'EGP',
     this.onChanged,
     this.validator,
     this.focusNode,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
@@ -114,12 +117,18 @@ class AppAmountField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final FocusNode? focusNode;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fillColor = isDark ? AppColors.darkSurface2 : AppColors.lightSurface2;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
+      autofocus: autofocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textInputAction: TextInputAction.next,
       validator: validator,
@@ -134,20 +143,61 @@ class AppAmountField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: '0.00',
         hintStyle: AppTextStyles.amountInput.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: isDark ? AppColors.darkTextHint : AppColors.lightTextHint,
         ),
-        suffix: Text(
-          currencySymbol,
-          style: AppTextStyles.headlineMedium.copyWith(
-            color: AppColors.darkTextSecondary,
+        filled: true,
+        fillColor: fillColor,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Icon(
+            Icons.edit_note_rounded,
+            color: AppColors.primary,
+            size: 26,
           ),
         ),
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        fillColor: Colors.transparent,
-        filled: false,
-        contentPadding: EdgeInsets.zero,
+        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        suffixIcon: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.primaryAlpha12,
+              borderRadius: AppRadius.smAll,
+            ),
+            child: Text(
+              currencySymbol,
+              style: AppTextStyles.titleMedium.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+        suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.lg,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.card,
+          borderSide: BorderSide(color: borderColor, width: 1.5),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: AppRadius.card,
+          borderSide: BorderSide(color: borderColor, width: 1.5),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadius.card,
+          borderSide: const BorderSide(color: AppColors.primary, width: 2.0),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.card,
+          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.card,
+          borderSide: const BorderSide(color: AppColors.error, width: 2.0),
+        ),
       ),
     );
   }

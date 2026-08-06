@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
@@ -16,11 +17,12 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final homeState = ref.watch(homeStateProvider);
     final authState = ref.watch(authProvider);
 
     final user = authState.valueOrNull;
-    final userName = user?.displayName ?? 'ضيفنا الكريم';
+    final userName = user?.displayName ?? localizations.valuedGuest;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -64,7 +66,7 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          'أهلاً بك 👋',
+                          localizations.welcomeBack,
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: Theme.of(context)
                                 .colorScheme

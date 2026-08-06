@@ -27,7 +27,8 @@ class SyncQueueProcessor extends ChangeNotifier {
 
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  final _queueBox = Hive.box<SyncQueueEntry>(AppConstants.syncQueueBox);
+  // Lazy getter — defers box access until after Hive boxes are guaranteed open.
+  Box<SyncQueueEntry> get _queueBox => Hive.box<SyncQueueEntry>(AppConstants.syncQueueBox);
   final _connectivity = Connectivity();
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;

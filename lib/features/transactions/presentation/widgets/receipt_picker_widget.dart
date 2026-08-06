@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/radius.dart';
 import '../../../../core/theme/spacing.dart';
@@ -54,6 +55,8 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
   }
 
   void _showSourceSelection() {
+    final localizations = AppLocalizations.of(context)!;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -69,7 +72,7 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                'إضافة صورة الإيصال',
+                localizations.addReceiptTitle,
                 style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -77,7 +80,7 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
               const SizedBox(height: AppSpacing.lg),
               ListTile(
                 trailing: const Icon(Icons.camera_alt_rounded),
-                title: const Text('التقاط صورة بالكاميرا', textAlign: TextAlign.right),
+                title: Text(localizations.camera, textAlign: TextAlign.right),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImage(ImageSource.camera);
@@ -85,7 +88,7 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
               ),
               ListTile(
                 trailing: const Icon(Icons.photo_library_rounded),
-                title: const Text('اختيار من المعرض', textAlign: TextAlign.right),
+                title: Text(localizations.gallery, textAlign: TextAlign.right),
                 onTap: () {
                   Navigator.pop(context);
                   _pickImage(ImageSource.gallery);
@@ -100,6 +103,8 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     if (_imagePath != null) {
       final file = File(_imagePath!);
       final exists = file.existsSync();
@@ -119,7 +124,6 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Image preview
               exists
                   ? Image.file(
                       file,
@@ -128,8 +132,6 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
                   : const Center(
                       child: Icon(Icons.receipt_long, size: 40),
                     ),
-
-              // Delete button (Top Right in RTL)
               Positioned(
                 top: AppSpacing.sm,
                 right: AppSpacing.sm,
@@ -173,7 +175,7 @@ class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
             ),
             const SizedBox(width: AppSpacing.md),
             Text(
-              'إضافة إيصال',
+              localizations.addReceiptHint,
               style: AppTextStyles.bodyMedium.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,

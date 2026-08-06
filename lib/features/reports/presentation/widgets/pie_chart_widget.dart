@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../providers/reports_provider.dart';
 
@@ -18,12 +20,14 @@ class PieChartWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     if (breakdown.isEmpty || totalExpense <= 0) {
       return Container(
         height: 180,
         alignment: Alignment.center,
         child: Text(
-          'لا توجد مصروفات لعرضها في الرسم البياني الدائري',
+          localizations.noExpensesForChart,
           style: AppTextStyles.bodyMedium.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -50,7 +54,6 @@ class PieChartWidget extends StatelessWidget {
 
     return Column(
       children: [
-        // ── Donut Chart ─────────────────────────────────────────────────────
         SizedBox(
           height: 180,
           child: Stack(
@@ -62,13 +65,12 @@ class PieChartWidget extends StatelessWidget {
                   sections: sections,
                 ),
               ),
-              // Center Label inside Donut hole
               Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'المصروفات',
+                      localizations.expenses,
                       style: AppTextStyles.labelSmall.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
@@ -82,7 +84,7 @@ class PieChartWidget extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'ج.م',
+                      localizations.currencySymbol,
                       style: AppTextStyles.labelSmall.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
@@ -95,7 +97,6 @@ class PieChartWidget extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
 
-        // ── Custom Legend Row ───────────────────────────────────────────────
         Wrap(
           spacing: AppSpacing.md,
           runSpacing: AppSpacing.sm,
@@ -103,11 +104,7 @@ class PieChartWidget extends StatelessWidget {
           children: breakdown.values.map((summary) {
             final color = Color(summary.color);
 
-            // Decode Icon
-            final iconCodePoint = int.tryParse(summary.icon);
-            final iconData = iconCodePoint != null
-                ? IconData(iconCodePoint, fontFamily: 'MaterialIcons')
-                : Icons.category_rounded;
+            final iconData = IconResolver.fromCodePointString(summary.icon);
 
             return Row(
               mainAxisSize: MainAxisSize.min,
@@ -117,7 +114,7 @@ class PieChartWidget extends StatelessWidget {
                   style: AppTextStyles.labelSmall.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                  textDirection: TextDirection.rtl,
+                  textDirection: TextDirection.ltr,
                 ),
                 const SizedBox(width: AppSpacing.xs2),
                 Text(

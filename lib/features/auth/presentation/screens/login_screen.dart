@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
@@ -14,6 +15,7 @@ class LoginScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final authState = ref.watch(authProvider);
 
     // Show a snackbar when login fails
@@ -22,7 +24,7 @@ class LoginScreen extends ConsumerWidget {
         error: (error, _) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('فشل تسجيل الدخول: $error'),
+              content: Text(localizations.loginFailed(error)),
               backgroundColor: AppColors.error,
             ),
           );
@@ -88,40 +90,32 @@ class LoginScreen extends ConsumerWidget {
 
                   // ── App Brand Logo/Header ─────────────────────────────────
                   Container(
-                    width: 100,
-                    height: 100,
+                    width: 108,
+                    height: 108,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: AppColors.balanceGradient,
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: Colors.black,
                       borderRadius: AppRadius.xl2All,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.3),
+                          color: AppColors.primary.withValues(alpha: 0.35),
                           blurRadius: 30,
                           offset: const Offset(0, 10),
                         ),
                       ],
                     ),
-                    child: const Center(
-                      child: Text(
-                        'كام',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: 1.2,
-                        ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      child: Image.asset(
+                        'assets/icons/app_icon.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl2),
 
                   Text(
-                    'مرحباً بك في كام',
+                    localizations.welcomeToKam,
                     style: AppTextStyles.displaySmall.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -129,7 +123,7 @@ class LoginScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.sm),
 
                   Text(
-                    'تتبع أموالك بثوانٍ وبساطة مطلقة',
+                    localizations.trackYourMoney,
                     style: AppTextStyles.bodyLarge.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -145,7 +139,7 @@ class LoginScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'سجل دخولك لحفظ بياناتك ومزامنتها تلقائياً',
+                          localizations.signInToSave,
                           style: AppTextStyles.bodyMedium.copyWith(
                             color: Theme.of(context).colorScheme.onSurface,
                           ),
@@ -153,8 +147,8 @@ class LoginScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: AppSpacing.xl),
                         AppButton(
-                          label: 'تسجيل الدخول بـ Google',
-                          icon: Icons.login, // will be rendered alongside label
+                          label: localizations.signInWithGoogle,
+                          icon: Icons.login,
                           isLoading: isLoading,
                           onPressed: () {
                             ref.read(authProvider.notifier).signIn();
@@ -168,7 +162,7 @@ class LoginScreen extends ConsumerWidget {
 
                   // ── Version Info ──────────────────────────────────────────
                   Text(
-                    'الإصدار 1.0.0',
+                    localizations.versionInfo,
                     style: AppTextStyles.labelSmall.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

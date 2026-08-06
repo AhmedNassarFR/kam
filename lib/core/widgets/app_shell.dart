@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../router/app_router.dart';
 import '../theme/app_colors.dart';
 import '../theme/spacing.dart';
@@ -10,30 +11,6 @@ class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.child});
 
   final Widget child;
-
-  static const List<_NavItem> _items = [
-    _NavItem(
-      route: AppRoutes.home,
-      label: 'الرئيسية',
-      labelEn: 'Home',
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-    ),
-    _NavItem(
-      route: AppRoutes.reports,
-      label: 'التقارير',
-      labelEn: 'Reports',
-      icon: Icons.bar_chart_outlined,
-      activeIcon: Icons.bar_chart_rounded,
-    ),
-    _NavItem(
-      route: AppRoutes.settings,
-      label: 'الإعدادات',
-      labelEn: 'Settings',
-      icon: Icons.settings_outlined,
-      activeIcon: Icons.settings_rounded,
-    ),
-  ];
 
   int _locationIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
@@ -46,6 +23,28 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final currentIndex = _locationIndex(context);
     final theme = Theme.of(context);
+    final localizations = AppLocalizations.of(context)!;
+
+    final items = [
+      _NavItem(
+        route: AppRoutes.home,
+        label: localizations.home,
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+      ),
+      _NavItem(
+        route: AppRoutes.reports,
+        label: localizations.reports,
+        icon: Icons.bar_chart_outlined,
+        activeIcon: Icons.bar_chart_rounded,
+      ),
+      _NavItem(
+        route: AppRoutes.settings,
+        label: localizations.settings,
+        icon: Icons.settings_outlined,
+        activeIcon: Icons.settings_rounded,
+      ),
+    ];
 
     return Scaffold(
       body: child,
@@ -63,8 +62,8 @@ class AppShell extends StatelessWidget {
           child: SizedBox(
             height: AppSpacing.bottomNavHeight,
             child: Row(
-              children: List.generate(_items.length, (i) {
-                final item = _items[i];
+              children: List.generate(items.length, (i) {
+                final item = items[i];
                 final isActive = i == currentIndex;
                 return Expanded(
                   child: _NavBarButton(
@@ -141,14 +140,12 @@ class _NavItem {
   const _NavItem({
     required this.route,
     required this.label,
-    required this.labelEn,
     required this.icon,
     required this.activeIcon,
   });
 
   final String route;
   final String label;
-  final String labelEn;
   final IconData icon;
   final IconData activeIcon;
 }

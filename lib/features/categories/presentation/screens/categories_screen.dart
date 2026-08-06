@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -50,10 +52,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
   }
 
   Future<void> _deleteCategory(CategoryModel cat) async {
+    final localizations = AppLocalizations.of(context)!;
     if (cat.isDefault) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('لا يمكن حذف التصنيفات الافتراضية للتطبيق'),
+        SnackBar(
+          content: Text(localizations.cannotDeleteDefault),
           backgroundColor: AppColors.error,
         ),
       );
@@ -63,19 +66,19 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('حذف التصنيف', textAlign: TextAlign.right),
+        title: Text(localizations.deleteCategoryTitle, textAlign: TextAlign.right),
         content: Text(
-          'هل أنت متأكد من حذف تصنيف "${cat.nameAr}"؟ هذا الإجراء قد يؤثر على المعاملات المرتبطة به.',
+          localizations.deleteCategoryConfirm(cat.nameAr),
           textAlign: TextAlign.right,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
+            child: Text(localizations.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: AppColors.error)),
+            child: Text(localizations.delete, style: const TextStyle(color: AppColors.error)),
           ),
         ],
       ),
@@ -90,8 +93,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم حذف التصنيف بنجاح'),
+          SnackBar(
+            content: Text(localizations.categoryDeleted),
             backgroundColor: AppColors.success,
           ),
         );
@@ -114,7 +117,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     final repository = getIt<ICategoryRepository>();
     await repository.reorder(list);
 
-    // Queue updates in the sync engine for reordered objects
     for (int i = 0; i < list.length; i++) {
       final cat = list[i].copyWith(sortOrder: i, updatedAt: DateTime.now());
       await SyncQueueHelper.queue(
@@ -128,33 +130,31 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
     final expenseAsync = ref.watch(expenseCategoriesProvider);
     final incomeAsync = ref.watch(incomeCategoriesProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إدارة التصنيفات'),
+        title: Text(localizations.manageCategories),
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: AppColors.primary,
           labelColor: Theme.of(context).colorScheme.onSurface,
           unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          tabs: const [
-            Tab(text: 'المصروفات'),
-            Tab(text: 'الدخل'),
+          tabs: [
+            Tab(text: localizations.categoriesExpense),
+            Tab(text: localizations.categoriesIncome),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          // ── Expense Categories Tab ────────────────────────────────────────
           _buildCategoryList(
             asyncValue: expenseAsync,
             kind: CategoryKind.expense,
           ),
-
-          // ── Income Categories Tab ─────────────────────────────────────────
           _buildCategoryList(
             asyncValue: incomeAsync,
             kind: CategoryKind.income,
@@ -177,12 +177,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
     required AsyncValue<List<CategoryModel>> asyncValue,
     required CategoryKind kind,
   }) {
+    final localizations = AppLocalizations.of(context)!;
     return asyncValue.when(
       data: (categories) {
         if (categories.isEmpty) {
           return Center(
             child: Text(
-              'لا توجد تصنيفات بعد.',
+              localizations.noCategoriesYet,
               style: AppTextStyles.bodyMedium,
             ),
           );
@@ -200,11 +201,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
             final cat = categories[index];
             final color = Color(cat.colorValue);
 
-            // Decode Icon
-            final iconCodePoint = int.tryParse(cat.icon);
-            final iconData = iconCodePoint != null
-                ? IconData(iconCodePoint, fontFamily: 'MaterialIcons')
-                : Icons.category_rounded;
+            final iconData = IconResolver.fromCodePointString(cat.icon);
 
             return Padding(
               key: ValueKey(cat.id),
@@ -216,14 +213,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                 ),
                 child: Row(
                   children: [
-                    // Drag Handle (Left)
                     Icon(
                       Icons.drag_handle_rounded,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.sm),
 
-                    // Actions: Edit / Delete
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 20),
                       onPressed: () => _openCategoryEditor(cat, kind),
@@ -240,7 +235,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
 
                     const Spacer(),
 
-                    // Name
                     Text(
                       cat.nameAr,
                       style: AppTextStyles.titleMedium.copyWith(
@@ -250,7 +244,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                     ),
                     const SizedBox(width: AppSpacing.md),
 
-                    // Icon Circle
                     Container(
                       width: 40,
                       height: 40,
@@ -275,7 +268,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Center(
-        child: Text('حدث خطأ أثناء تحميل التصنيفات: $err'),
+        child: Text(localizations.errorLoadingCategories(err)),
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/radius.dart';
@@ -13,7 +15,6 @@ import '../../domain/repositories/i_category_repository.dart';
 import '../providers/categories_provider.dart';
 
 /// Bottom sheet picker to select a category.
-/// Contains a grid list of existing categories and a button to create a new one.
 class CategoryPickerSheet extends ConsumerWidget {
   const CategoryPickerSheet({
     super.key,
@@ -28,6 +29,7 @@ class CategoryPickerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations.of(context)!;
     final categoriesAsync = kind == CategoryKind.expense
         ? ref.watch(expenseCategoriesProvider)
         : ref.watch(incomeCategoriesProvider);
@@ -43,7 +45,6 @@ class CategoryPickerSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            // ── Header (RTL) ────────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -52,7 +53,7 @@ class CategoryPickerSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'اختر التصنيف',
+                  localizations.selectCategoryTitle,
                   style: AppTextStyles.headlineSmall.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -61,7 +62,6 @@ class CategoryPickerSheet extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            // ── Categories Grid ──────────────────────────────────────────────
             Flexible(
               child: categoriesAsync.when(
                 data: (categories) {
@@ -80,11 +80,7 @@ class CategoryPickerSheet extends ConsumerWidget {
                       final isSelected = cat.id == selectedCategoryId;
                       final catColor = Color(cat.colorValue);
 
-                      // Decode Icon
-                      final iconCodePoint = int.tryParse(cat.icon);
-                      final iconData = iconCodePoint != null
-                          ? IconData(iconCodePoint, fontFamily: 'MaterialIcons')
-                          : Icons.category_rounded;
+                      final iconData = IconResolver.fromCodePointString(cat.icon);
 
                       return InkWell(
                         onTap: () {
@@ -143,15 +139,14 @@ class CategoryPickerSheet extends ConsumerWidget {
                   child: CircularProgressIndicator(),
                 ),
                 error: (err, _) => Center(
-                  child: Text('خطأ في تحميل التصنيفات: $err'),
+                  child: Text(localizations.errorLoadingCategories(err)),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
 
-            // ── Add New Category Button ──────────────────────────────────────
             AppButton(
-              label: 'إضافة تصنيف جديد',
+              label: localizations.addNewCategory,
               variant: AppButtonVariant.secondary,
               icon: Icons.add,
               onPressed: () {
@@ -191,25 +186,22 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _nameEnController;
 
-  // Curated color options
   final List<int> _colors = [
-    0xFF00C896, // Green
-    0xFFFF5F7E, // Coral Red
-    0xFFFFB443, // Amber
-    0xFF6C63FF, // Violet
-    0xFF00D4AA, // Teal
-    0xFF4DA6FF, // Blue
-    0xFF9B5DE5, // Purple
-    0xFFF15BB5, // Pink
-    0xFFA0522D, // Brown
-    0xFF8A94A6, // Gray
+    0xFF00C896,
+    0xFFFF5F7E,
+    0xFFFFB443,
+    0xFF6C63FF,
+    0xFF00D4AA,
+    0xFF4DA6FF,
+    0xFF9B5DE5,
+    0xFFF15BB5,
+    0xFFA0522D,
+    0xFF8A94A6,
   ];
 
-  // Selected values
   late int _selectedColor;
   late IconData _selectedIcon;
 
-  // Popular icons to choose from
   final List<IconData> _icons = [
     Icons.shopping_cart,
     Icons.restaurant,
@@ -247,10 +239,7 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
     _selectedColor = cat?.colorValue ?? _colors.first;
 
     if (cat != null) {
-      final codePoint = int.tryParse(cat.icon);
-      _selectedIcon = codePoint != null
-          ? IconData(codePoint, fontFamily: 'MaterialIcons')
-          : _icons.first;
+      _selectedIcon = IconResolver.fromCodePointString(cat.icon);
     } else {
       _selectedIcon = _icons.first;
     }
@@ -295,6 +284,7 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -312,7 +302,6 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // ── Header (RTL) ────────────────────────────────────────────
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -321,7 +310,7 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
                       onPressed: () => Navigator.pop(context),
                     ),
                     Text(
-                      widget.category != null ? 'تعديل التصنيف' : 'تصنيف جديد',
+                      widget.category != null ? localizations.editCategory : localizations.newCategory,
                       style: AppTextStyles.headlineSmall.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -330,39 +319,36 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                // ── Name input (Arabic) ─────────────────────────────────────
                 AppTextField(
                   controller: _nameController,
-                  label: 'اسم التصنيف (بالعربية)',
+                  label: localizations.categoryNameAr,
                   hint: 'مثال: مشتريات البقالة',
                   textInputAction: TextInputAction.next,
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
-                      return 'الرجاء إدخال اسم التصنيف';
+                      return localizations.enterAmount;
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // ── Name input (English) ────────────────────────────────────
                 AppTextField(
                   controller: _nameEnController,
-                  label: 'اسم التصنيف (بالإنجليزية)',
+                  label: localizations.categoryNameEn,
                   hint: 'Example: Groceries',
                   textInputAction: TextInputAction.done,
                   validator: (val) {
                     if (val == null || val.trim().isEmpty) {
-                      return 'الرجاء إدخال اسم التصنيف بالإنجليزية';
+                      return localizations.enterAmount;
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: AppSpacing.xl),
 
-                // ── Color Picker Grid ────────────────────────────────────────
                 Text(
-                  'اختر اللون',
+                  localizations.selectColor,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -400,9 +386,8 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
 
-                // ── Icon Picker Grid ─────────────────────────────────────────
                 Text(
-                  'اختر الأيقونة',
+                  localizations.selectIcon,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -451,9 +436,8 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
                 ),
                 const SizedBox(height: AppSpacing.xl2),
 
-                // ── Action CTA ──────────────────────────────────────────────
                 AppButton(
-                  label: 'حفظ التصنيف',
+                  label: localizations.saveCategory,
                   onPressed: _saveCategory,
                 ),
               ],

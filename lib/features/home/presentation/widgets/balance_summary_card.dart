@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
@@ -20,11 +21,12 @@ class BalanceSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
     return Column(
       children: [
         // ── Main Balance Center ─────────────────────────────────────────────
         Text(
-          'إجمالي الرصيد',
+          localizations.totalBalance,
           style: AppTextStyles.titleMedium.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w500,
@@ -38,7 +40,7 @@ class BalanceSummaryCard extends StatelessWidget {
             fontWeight: FontWeight.w700,
             fontSize: 38,
           ),
-          textDirection: TextDirection.rtl,
+          textDirection: TextDirection.ltr,
         ),
         const SizedBox(height: AppSpacing.xl),
 
@@ -56,7 +58,7 @@ class BalanceSummaryCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: AppColors.incomeAlpha15,
                         shape: BoxShape.circle,
                       ),
@@ -72,7 +74,7 @@ class BalanceSummaryCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'الدخل',
+                            localizations.income,
                             style: AppTextStyles.labelMedium.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
@@ -88,7 +90,7 @@ class BalanceSummaryCard extends StatelessWidget {
                                 color: AppColors.income,
                                 fontWeight: FontWeight.bold,
                               ),
-                              textDirection: TextDirection.rtl,
+                              textDirection: TextDirection.ltr,
                             ),
                           ),
                         ],
@@ -111,7 +113,7 @@ class BalanceSummaryCard extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: AppColors.expenseAlpha15,
                         shape: BoxShape.circle,
                       ),
@@ -127,7 +129,7 @@ class BalanceSummaryCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'المصروفات',
+                            localizations.expenses,
                             style: AppTextStyles.labelMedium.copyWith(
                               color: Theme.of(context)
                                   .colorScheme
@@ -143,7 +145,7 @@ class BalanceSummaryCard extends StatelessWidget {
                                 color: AppColors.expense,
                                 fontWeight: FontWeight.bold,
                               ),
-                              textDirection: TextDirection.rtl,
+                              textDirection: TextDirection.ltr,
                             ),
                           ),
                         ],

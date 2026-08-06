@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/theme/radius.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -20,11 +22,11 @@ class TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+    final currentLocale = Localizations.localeOf(context).languageCode;
+
     // Dynamically retrieve Icon
-    final iconCodePoint = int.tryParse(transaction.categoryIcon ?? '');
-    final iconData = iconCodePoint != null
-        ? IconData(iconCodePoint, fontFamily: 'MaterialIcons')
-        : Icons.category_rounded;
+    final iconData = IconResolver.fromCodePointString(transaction.categoryIcon);
 
     // Dynamically retrieve Color
     final colorValue = transaction.categoryColor ?? 0xFF6C63FF;
@@ -55,7 +57,7 @@ class TransactionTile extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             Text(
-              'ج.م',
+              localizations.currencySymbol,
               style: AppTextStyles.bodySmall.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -81,7 +83,7 @@ class TransactionTile extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.xs2),
                   Text(
-                    '${DateFormatter.formatRelative(transaction.date, locale: 'ar')}، ${DateFormatter.formatTime(transaction.date, locale: 'ar')}',
+                    '${DateFormatter.formatRelative(transaction.date, locale: currentLocale)}, ${DateFormatter.formatTime(transaction.date, locale: currentLocale)}',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),

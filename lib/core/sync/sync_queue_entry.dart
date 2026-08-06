@@ -1,4 +1,4 @@
-import '../../../../core/constants/app_enums.dart';
+import '../constants/app_enums.dart';
 
 /// An entry in the local sync queue.
 /// Stored in Hive and consumed by [SyncQueueProcessor].

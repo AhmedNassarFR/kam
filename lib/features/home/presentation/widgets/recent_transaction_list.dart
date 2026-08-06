@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/radius.dart';
@@ -23,6 +24,8 @@ class RecentTransactionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     if (isLoading) {
       return Column(
         children: List.generate(
@@ -42,12 +45,12 @@ class RecentTransactionList extends StatelessWidget {
     if (transactions.isEmpty) {
       return AppEmptyState(
         icon: Icons.receipt_long_rounded,
-        title: 'لا توجد معاملات بعد',
-        subtitle: 'سجل معاملاتك اليومية لمتابعتها هنا بالرسم البياني والتفاصيل.',
+        title: localizations.noTransactions,
+        subtitle: localizations.noTransactionsDesc,
         action: OutlinedButton.icon(
           onPressed: () => context.push(AppRoutes.addExpense),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('تسجيل أول معاملة'),
+          label: Text(localizations.recordFirstTransaction),
         ),
       );
     }
@@ -62,14 +65,14 @@ class RecentTransactionList extends StatelessWidget {
             TextButton(
               onPressed: () => context.go(AppRoutes.reports),
               child: Text(
-                'عرض الكل',
+                localizations.showAll,
                 style: AppTextStyles.labelMedium.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             Text(
-              'المعاملات الأخيرة',
+              localizations.recentTransactions,
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).colorScheme.onSurface,

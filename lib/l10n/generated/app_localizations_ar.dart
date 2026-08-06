@@ -30,6 +30,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expense => 'المصروف';
 
   @override
+  String get expenses => 'المصروفات';
+
+  @override
   String get savings => 'المدخرات';
 
   @override
@@ -297,6 +300,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get welcome => 'مرحباً بك';
 
   @override
+  String get welcomeBack => 'أهلاً بك 👋';
+
+  @override
+  String get valuedGuest => 'ضيفنا الكريم';
+
+  @override
   String get newExpense => 'تسجيل مصروف';
 
   @override
@@ -402,4 +411,211 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get searchHint => 'ابحث عن وصف أو قيمة المعاملة...';
+
+  @override
+  String get totalBalance => 'إجمالي الرصيد';
+
+  @override
+  String get showAll => 'عرض الكل';
+
+  @override
+  String get recordFirstTransaction => 'تسجيل أول معاملة';
+
+  @override
+  String loginFailed(Object error) {
+    return 'فشل تسجيل الدخول: $error';
+  }
+
+  @override
+  String get welcomeToKam => 'مرحباً بك في كام';
+
+  @override
+  String get trackYourMoney => 'تتبع أموالك بثوانٍ وبساطة مطلقة';
+
+  @override
+  String get signInToSave => 'سجل دخولك لحفظ بياناتك ومزامنتها تلقائياً';
+
+  @override
+  String get versionInfo => 'الإصدار 1.0.0';
+
+  @override
+  String get selectDefaultCurrency => 'اختر العملة الافتراضية';
+
+  @override
+  String get selectAppTheme => 'اختر مظهر التطبيق';
+
+  @override
+  String get selectAppLanguage => 'اختر لغة التطبيق';
+
+  @override
+  String get lightTheme => 'المظهر الفاتح';
+
+  @override
+  String get darkThemeDefault => 'المظهر الداكن (الافتراضي)';
+
+  @override
+  String get systemTheme => 'حسب إعدادات النظام';
+
+  @override
+  String dayOfMonth(Object day) {
+    return 'يوم $day من الشهر';
+  }
+
+  @override
+  String get reportsAndStatistics => 'التقارير والإحصائيات';
+
+  @override
+  String get noTransactionsToExport => 'لا توجد معاملات لتصديرها';
+
+  @override
+  String get totalExpenses => 'إجمالي المصروفات';
+
+  @override
+  String get totalIncomeReport => 'إجمالي الدخل';
+
+  @override
+  String get categoryDistribution => 'التصنيفات الدائرية';
+
+  @override
+  String get activityChart => 'النشاط والأعمدة';
+
+  @override
+  String get transactionsAndDetails => 'المعاملات والتفاصيل';
+
+  @override
+  String get sortByAmount => 'ترتيب بالمبلغ';
+
+  @override
+  String get sortByDate => 'ترتيب بالتاريخ';
+
+  @override
+  String get expensesFilter => 'مصروفات';
+
+  @override
+  String get incomeFilter => 'دخل';
+
+  @override
+  String get noMatchingTransactions => 'لا توجد معاملات تطابق الفلاتر المحددة.';
+
+  @override
+  String get saveChanges => 'حفظ التعديلات';
+
+  @override
+  String get saveExpense => 'حفظ المصروف ✓';
+
+  @override
+  String get saveIncome => 'حفظ الدخل ✓';
+
+  @override
+  String get deleteTransaction => 'حذف المعاملة';
+
+  @override
+  String get deleteTransactionConfirm =>
+      'هل أنت متأكد من حذف هذه المعاملة؟ لا يمكن التراجع عن هذا الإجراء.';
+
+  @override
+  String get transactionDescription => 'الوصف أو عنوان المعاملة';
+
+  @override
+  String get expenseHint => 'مثال: قهوة الصباح';
+
+  @override
+  String get incomeHint => 'مثال: راتب شهري';
+
+  @override
+  String get currencySymbol => 'ج.م';
+
+  @override
+  String get noCategoriesYet => 'لا توجد تصنيفات بعد.';
+
+  @override
+  String get categoryDeleted => 'تم حذف التصنيف بنجاح';
+
+  @override
+  String errorLoadingCategories(Object error) {
+    return 'حدث خطأ أثناء تحميل التصنيفات: $error';
+  }
+
+  @override
+  String get selectCategoryTitle => 'اختر التصنيف';
+
+  @override
+  String get addNewCategory => 'إضافة تصنيف جديد';
+
+  @override
+  String errorLoadingData(Object error) {
+    return 'خطأ في تحميل البيانات: $error';
+  }
+
+  @override
+  String exportFailed(Object error) {
+    return 'فشل التصدير: $error';
+  }
+
+  @override
+  String get exportPdfReport => 'تصدير كتقرير PDF';
+
+  @override
+  String get exportExcelReport => 'تصدير كملف Excel (.xlsx)';
+
+  @override
+  String get exportCSVReport => 'تصدير كملف CSV';
+
+  @override
+  String get noExpensesForChart =>
+      'لا توجد مصروفات لعرضها في الرسم البياني الدائري';
+
+  @override
+  String get noDataForBarChart =>
+      'لا توجد بيانات كافية لعرض الرسم البياني للأعمدة';
+
+  @override
+  String get amountHint => 'مثال: 250';
+
+  @override
+  String get addReceiptTitle => 'إضافة صورة الإيصال';
+
+  @override
+  String get addReceiptHint => 'إضافة إيصال';
+
+  @override
+  String fieldRequired(Object fieldName) {
+    return '$fieldName مطلوب';
+  }
+
+  @override
+  String get amountRequired => 'المبلغ مطلوب';
+
+  @override
+  String get enterValidNumber => 'أدخل رقماً صحيحاً';
+
+  @override
+  String get amountMustBePositive => 'يجب أن يكون المبلغ أكبر من صفر';
+
+  @override
+  String get amountTooLarge => 'المبلغ كبير جداً';
+
+  @override
+  String get titleRequired => 'العنوان مطلوب';
+
+  @override
+  String get titleTooLong => 'العنوان طويل جداً (الحد 100 حرف)';
+
+  @override
+  String get descriptionTooLong => 'الوصف طويل جداً (الحد 500 حرف)';
+
+  @override
+  String get emailRequired => 'البريد الإلكتروني مطلوب';
+
+  @override
+  String get emailInvalid => 'بريد إلكتروني غير صالح';
+
+  @override
+  String get selectCurrency => 'اختر العملة';
+
+  @override
+  String get unknownCurrency => 'عملة غير معروفة';
+
+  @override
+  String get fieldEmpty => 'الحقل مطلوب';
 }

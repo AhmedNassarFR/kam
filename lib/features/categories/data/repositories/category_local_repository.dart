@@ -18,9 +18,27 @@ class CategoryLocalRepository implements ICategoryRepository {
 
   @override
   Stream<List<CategoryModel>> watchByKind(CategoryKind kind) {
-    return _box.watch().map(
-      (_) => _byKindSorted(kind),
+    // Use a regular (non-broadcast) StreamController so the initial snapshot is
+    // emitted inside onListen and is never dropped before a subscriber attaches.
+    late StreamController<List<CategoryModel>> controller;
+    StreamSubscription<BoxEvent>? subscription;
+
+    controller = StreamController<List<CategoryModel>>(
+      onListen: () {
+        controller.add(_byKindSorted(kind));
+        subscription = _box.watch().listen((_) {
+          if (!controller.isClosed) {
+            controller.add(_byKindSorted(kind));
+          }
+        });
+      },
+      onCancel: () {
+        subscription?.cancel();
+        subscription = null;
+      },
     );
+
+    return controller.stream;
   }
 
   // ── One-shot queries ──────────────────────────────────────────────────────
@@ -80,9 +98,6 @@ class CategoryLocalRepository implements ICategoryRepository {
 
   @override
   Future<List<CategoryModel>> getUnsynced() async {
-    // Categories don't have an isSynced flag on the model directly —
-    // we track sync via SyncQueueEntry instead.
-    // Return empty for now; the sync engine handles queuing.
     return [];
   }
 

@@ -1,7 +1,7 @@
 import 'package:hive/hive.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/constants/app_enums.dart';
-import '../../../../core/sync/sync_queue_entry.dart';
+import '../constants/app_constants.dart';
+import '../constants/app_enums.dart';
+import 'sync_queue_entry.dart';
 
 /// Manual Hive [TypeAdapter] for [SyncQueueEntry].
 ///

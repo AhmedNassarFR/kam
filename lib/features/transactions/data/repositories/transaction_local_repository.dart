@@ -18,27 +18,83 @@ class TransactionLocalRepository implements ITransactionRepository {
 
   @override
   Stream<List<TransactionModel>> watchAll() {
-    return _box.watch().map((_) => _allSorted()).asBroadcastStream()
-      ..listen((_) {}); // start immediately
+    // Use a regular (non-broadcast) StreamController so the initial add inside
+    // onListen is never silently dropped before the first subscriber attaches.
+    late StreamController<List<TransactionModel>> controller;
+    StreamSubscription<BoxEvent>? subscription;
+
+    controller = StreamController<List<TransactionModel>>(
+      onListen: () {
+        // Emit the current snapshot immediately when the first listener attaches.
+        controller.add(_allSorted());
+        subscription = _box.watch().listen((_) {
+          if (!controller.isClosed) {
+            controller.add(_allSorted());
+          }
+        });
+      },
+      onCancel: () {
+        subscription?.cancel();
+        subscription = null;
+      },
+    );
+
+    return controller.stream;
   }
 
   @override
   Stream<List<TransactionModel>> watchByKind(TransactionKind kind) {
-    return _box.watch().map(
-      (_) => _allSorted().where((t) => t.kind == kind).toList(),
+    late StreamController<List<TransactionModel>> controller;
+    StreamSubscription<BoxEvent>? subscription;
+
+    controller = StreamController<List<TransactionModel>>(
+      onListen: () {
+        controller.add(_allSorted().where((t) => t.kind == kind).toList());
+        subscription = _box.watch().listen((_) {
+          if (!controller.isClosed) {
+            controller.add(_allSorted().where((t) => t.kind == kind).toList());
+          }
+        });
+      },
+      onCancel: () {
+        subscription?.cancel();
+        subscription = null;
+      },
     );
+
+    return controller.stream;
   }
 
   @override
   Stream<List<TransactionModel>> watchByDateRange(DateTime from, DateTime to) {
-    return _box.watch().map(
-      (_) => _allSorted().where((t) {
+    late StreamController<List<TransactionModel>> controller;
+    StreamSubscription<BoxEvent>? subscription;
+
+    List<TransactionModel> filtered() {
+      return _allSorted().where((t) {
         final d = t.date;
         return !t.isDeleted &&
             (d.isAfter(from) || d.isAtSameMomentAs(from)) &&
             (d.isBefore(to) || d.isAtSameMomentAs(to));
-      }).toList(),
+      }).toList();
+    }
+
+    controller = StreamController<List<TransactionModel>>(
+      onListen: () {
+        controller.add(filtered());
+        subscription = _box.watch().listen((_) {
+          if (!controller.isClosed) {
+            controller.add(filtered());
+          }
+        });
+      },
+      onCancel: () {
+        subscription?.cancel();
+        subscription = null;
+      },
     );
+
+    return controller.stream;
   }
 
   // ── One-shot queries ──────────────────────────────────────────────────────

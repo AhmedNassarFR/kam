@@ -30,6 +30,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expense => 'Expense';
 
   @override
+  String get expenses => 'Expenses';
+
+  @override
   String get savings => 'Savings';
 
   @override
@@ -180,7 +183,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get successDeleted => 'Deleted';
 
   @override
-  String get settingsPreferences => 'Preferences & Apperance';
+  String get settingsPreferences => 'Preferences & Appearance';
 
   @override
   String get day => 'Day';
@@ -298,6 +301,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcome => 'Welcome';
 
   @override
+  String get welcomeBack => 'Welcome Back 👋';
+
+  @override
+  String get valuedGuest => 'Valued Guest';
+
+  @override
   String get newExpense => 'New Expense';
 
   @override
@@ -404,4 +413,212 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchHint => 'Search for description or amount...';
+
+  @override
+  String get totalBalance => 'Total Balance';
+
+  @override
+  String get showAll => 'Show All';
+
+  @override
+  String get recordFirstTransaction => 'Record First Transaction';
+
+  @override
+  String loginFailed(Object error) {
+    return 'Login failed: $error';
+  }
+
+  @override
+  String get welcomeToKam => 'Welcome to Kam';
+
+  @override
+  String get trackYourMoney =>
+      'Track your money in seconds with absolute simplicity';
+
+  @override
+  String get signInToSave => 'Sign in to save your data and sync automatically';
+
+  @override
+  String get versionInfo => 'Version 1.0.0';
+
+  @override
+  String get selectDefaultCurrency => 'Select Default Currency';
+
+  @override
+  String get selectAppTheme => 'Select App Theme';
+
+  @override
+  String get selectAppLanguage => 'Select App Language';
+
+  @override
+  String get lightTheme => 'Light Theme';
+
+  @override
+  String get darkThemeDefault => 'Dark Theme (Default)';
+
+  @override
+  String get systemTheme => 'Follow System Settings';
+
+  @override
+  String dayOfMonth(Object day) {
+    return 'Day $day of the month';
+  }
+
+  @override
+  String get reportsAndStatistics => 'Reports & Statistics';
+
+  @override
+  String get noTransactionsToExport => 'No transactions to export';
+
+  @override
+  String get totalExpenses => 'Total Expenses';
+
+  @override
+  String get totalIncomeReport => 'Total Income';
+
+  @override
+  String get categoryDistribution => 'Category Distribution';
+
+  @override
+  String get activityChart => 'Activity Chart';
+
+  @override
+  String get transactionsAndDetails => 'Transactions & Details';
+
+  @override
+  String get sortByAmount => 'Sort by Amount';
+
+  @override
+  String get sortByDate => 'Sort by Date';
+
+  @override
+  String get expensesFilter => 'Expenses';
+
+  @override
+  String get incomeFilter => 'Income';
+
+  @override
+  String get noMatchingTransactions =>
+      'No transactions match the selected filters.';
+
+  @override
+  String get saveChanges => 'Save Changes';
+
+  @override
+  String get saveExpense => 'Save Expense ✓';
+
+  @override
+  String get saveIncome => 'Save Income ✓';
+
+  @override
+  String get deleteTransaction => 'Delete Transaction';
+
+  @override
+  String get deleteTransactionConfirm =>
+      'Are you sure you want to delete this transaction? This action cannot be undone.';
+
+  @override
+  String get transactionDescription => 'Description or transaction title';
+
+  @override
+  String get expenseHint => 'e.g. Morning Coffee';
+
+  @override
+  String get incomeHint => 'e.g. Monthly Salary';
+
+  @override
+  String get currencySymbol => 'EGP';
+
+  @override
+  String get noCategoriesYet => 'No categories yet.';
+
+  @override
+  String get categoryDeleted => 'Category deleted successfully';
+
+  @override
+  String errorLoadingCategories(Object error) {
+    return 'Error loading categories: $error';
+  }
+
+  @override
+  String get selectCategoryTitle => 'Select Category';
+
+  @override
+  String get addNewCategory => 'Add New Category';
+
+  @override
+  String errorLoadingData(Object error) {
+    return 'Error loading data: $error';
+  }
+
+  @override
+  String exportFailed(Object error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get exportPdfReport => 'Export as PDF Report';
+
+  @override
+  String get exportExcelReport => 'Export as Excel (.xlsx)';
+
+  @override
+  String get exportCSVReport => 'Export as CSV';
+
+  @override
+  String get noExpensesForChart => 'No expenses to display in the pie chart';
+
+  @override
+  String get noDataForBarChart => 'Not enough data to display the bar chart';
+
+  @override
+  String get amountHint => 'e.g. 250';
+
+  @override
+  String get addReceiptTitle => 'Add Receipt Image';
+
+  @override
+  String get addReceiptHint => 'Add Receipt';
+
+  @override
+  String fieldRequired(Object fieldName) {
+    return '$fieldName is required';
+  }
+
+  @override
+  String get amountRequired => 'Amount is required';
+
+  @override
+  String get enterValidNumber => 'Please enter a valid number';
+
+  @override
+  String get amountMustBePositive => 'Amount must be greater than zero';
+
+  @override
+  String get amountTooLarge => 'Amount is too large';
+
+  @override
+  String get titleRequired => 'Title is required';
+
+  @override
+  String get titleTooLong => 'Title is too long (max 100 characters)';
+
+  @override
+  String get descriptionTooLong =>
+      'Description is too long (max 500 characters)';
+
+  @override
+  String get emailRequired => 'Email is required';
+
+  @override
+  String get emailInvalid => 'Invalid email address';
+
+  @override
+  String get selectCurrency => 'Select a currency';
+
+  @override
+  String get unknownCurrency => 'Unknown currency';
+
+  @override
+  String get fieldEmpty => 'Field is required';
 }

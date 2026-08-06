@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/radius.dart';
 import '../../../../core/theme/spacing.dart';
@@ -27,9 +28,10 @@ class _ExportBottomSheetState extends State<ExportBottomSheet> {
       await exportFn();
     } catch (e) {
       if (mounted) {
+        final localizations = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('فشل التصدير: $e'),
+            content: Text(localizations.exportFailed(e)),
             backgroundColor: AppColors.error,
           ),
         );
@@ -44,6 +46,8 @@ class _ExportBottomSheetState extends State<ExportBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations.of(context)!;
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
@@ -63,7 +67,7 @@ class _ExportBottomSheetState extends State<ExportBottomSheet> {
                   onPressed: () => Navigator.pop(context),
                 ),
                 Text(
-                  'تصدير البيانات',
+                  localizations.exportData,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -73,46 +77,43 @@ class _ExportBottomSheetState extends State<ExportBottomSheet> {
             const SizedBox(height: AppSpacing.lg),
 
             if (_isExporting)
-              const Center(
+              Center(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                   child: Column(
                     children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: AppSpacing.md),
-                      Text('جاري إعداد الملف وتصديره...'),
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(localizations.exporting),
                     ],
                   ),
                 ),
               )
             else ...[
-              // PDF Export
               ListTile(
                 trailing: const Icon(Icons.picture_as_pdf_rounded, color: Colors.red),
-                title: const Text('تصدير كتقرير PDF', textAlign: TextAlign.right),
-                subtitle: const Text('تقرير مالي منسق جاهز للطباعة والمشاركة', textAlign: TextAlign.right),
+                title: Text(localizations.exportPdfReport, textAlign: TextAlign.right),
+                subtitle: Text(localizations.exportPdfDesc, textAlign: TextAlign.right),
                 onTap: () => _handleExport(
                   () => ExportService.exportToPdf(widget.transactions),
                 ),
               ),
               const Divider(),
 
-              // Excel Export
               ListTile(
                 trailing: const Icon(Icons.table_view_rounded, color: Colors.green),
-                title: const Text('تصدير كملف Excel (.xlsx)', textAlign: TextAlign.right),
-                subtitle: const Text('جدول بيانات متكامل لبرامج الحسابات', textAlign: TextAlign.right),
+                title: Text(localizations.exportExcelReport, textAlign: TextAlign.right),
+                subtitle: Text(localizations.exportExcelDesc, textAlign: TextAlign.right),
                 onTap: () => _handleExport(
                   () => ExportService.exportToExcel(widget.transactions),
                 ),
               ),
               const Divider(),
 
-              // CSV Export
               ListTile(
                 trailing: const Icon(Icons.description_rounded, color: Colors.blue),
-                title: const Text('تصدير كملف CSV', textAlign: TextAlign.right),
-                subtitle: const Text('ملف نصي بسيط متوافق مع كافة الأنظمة', textAlign: TextAlign.right),
+                title: Text(localizations.exportCSVReport, textAlign: TextAlign.right),
+                subtitle: Text(localizations.exportCsvDesc, textAlign: TextAlign.right),
                 onTap: () => _handleExport(
                   () => ExportService.exportToCsv(widget.transactions),
                 ),

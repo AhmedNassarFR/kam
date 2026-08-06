@@ -6,7 +6,10 @@ import '../../domain/repositories/i_auth_repository.dart';
 
 /// State notifier for user authentication status.
 class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
-  AuthNotifier(this._authRepository) : super(const AsyncValue.loading()) {
+  /// Start with data(null) — not loading — so the router immediately knows
+  /// the user is unauthenticated and can redirect to /login. The actual auth
+  /// check runs in _init() and will update the state once resolved.
+  AuthNotifier(this._authRepository) : super(const AsyncValue.data(null)) {
     _init();
   }
 
@@ -14,18 +17,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   StreamSubscription<UserModel?>? _subscription;
 
   void _init() {
-    // Get initial user immediately
-    _authRepository.currentUser.then((user) {
-      if (mounted) {
-        state = AsyncValue.data(user);
-      }
-    }).catchError((err, stack) {
-      if (mounted) {
-        state = AsyncValue.error(err, stack);
-      }
-    });
-
-    // Listen to changes reactively
+    // 1. Subscribe to the auth state stream FIRST so we don't miss any event.
     _subscription = _authRepository.authStateChanges.listen(
       (user) {
         if (mounted) {
@@ -34,10 +26,23 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
       },
       onError: (err, stack) {
         if (mounted) {
-          state = AsyncValue.error(err, stack);
+          state = AsyncValue.error(err, stack as StackTrace);
         }
       },
     );
+
+    // 2. Get the current user synchronously (if already signed in from a
+    //    persisted session) and apply it immediately — but only if the stream
+    //    hasn't already emitted a non-null value first.
+    _authRepository.currentUser.then((user) {
+      if (mounted && user != null && state.valueOrNull == null) {
+        state = AsyncValue.data(user);
+      }
+    }).catchError((err, stack) {
+      if (mounted && state.valueOrNull == null) {
+        state = AsyncValue.error(err, stack as StackTrace);
+      }
+    });
   }
 
   /// Trigger Google Sign-In flow.
