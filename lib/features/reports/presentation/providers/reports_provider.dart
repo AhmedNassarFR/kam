@@ -26,18 +26,18 @@ class ReportsFilter {
     required this.searchQuery,
     required this.sortAscending,
     required this.sortByAmount,
-    this.topCategoriesCount = 4,
+    this.visibleCategoryIds,
   });
 
   final ReportsTimeRange timeRange;
   final DateTime? customStartDate;
   final DateTime? customEndDate;
   final TransactionKind? kind; // null = both/all
-  final String? selectedCategoryId; // null = all
+  final String? selectedCategoryId; // null = all for transactions list
   final String searchQuery;
   final bool sortAscending;
   final bool sortByAmount; // false = sort by Date
-  final int topCategoriesCount; // 0 = all without aggregating into Others
+  final Set<String>? visibleCategoryIds; // null = all categories displayed individually; non-null = only chosen categories displayed, rest folded into "Others"
 
   ReportsFilter copyWith({
     ReportsTimeRange? timeRange,
@@ -48,7 +48,7 @@ class ReportsFilter {
     String? searchQuery,
     bool? sortAscending,
     bool? sortByAmount,
-    int? topCategoriesCount,
+    Set<String>? Function()? visibleCategoryIds,
   }) {
     return ReportsFilter(
       timeRange: timeRange ?? this.timeRange,
@@ -60,7 +60,8 @@ class ReportsFilter {
       searchQuery: searchQuery ?? this.searchQuery,
       sortAscending: sortAscending ?? this.sortAscending,
       sortByAmount: sortByAmount ?? this.sortByAmount,
-      topCategoriesCount: topCategoriesCount ?? this.topCategoriesCount,
+      visibleCategoryIds:
+          visibleCategoryIds != null ? visibleCategoryIds() : this.visibleCategoryIds,
     );
   }
 
@@ -125,7 +126,7 @@ class ReportsFilterNotifier extends StateNotifier<ReportsFilter> {
             searchQuery: '',
             sortAscending: false,
             sortByAmount: false,
-            topCategoriesCount: 4,
+            visibleCategoryIds: null,
           ),
         );
 
@@ -149,8 +150,27 @@ class ReportsFilterNotifier extends StateNotifier<ReportsFilter> {
     state = state.copyWith(selectedCategoryId: () => categoryId);
   }
 
-  void setTopCategoriesCount(int count) {
-    state = state.copyWith(topCategoriesCount: count);
+  void setVisibleCategoryIds(Set<String>? ids) {
+    state = state.copyWith(visibleCategoryIds: () => ids);
+  }
+
+  void toggleVisibleCategory(String categoryId, Set<String> allAvailableCategoryIds) {
+    final current = state.visibleCategoryIds ?? Set<String>.from(allAvailableCategoryIds);
+    final next = Set<String>.from(current);
+    if (next.contains(categoryId)) {
+      next.remove(categoryId);
+    } else {
+      next.add(categoryId);
+    }
+    state = state.copyWith(visibleCategoryIds: () => next);
+  }
+
+  void selectAllVisibleCategories() {
+    state = state.copyWith(visibleCategoryIds: () => null);
+  }
+
+  void deselectAllVisibleCategories() {
+    state = state.copyWith(visibleCategoryIds: () => <String>{});
   }
 
   void setSearchQuery(String query) {
@@ -245,52 +265,25 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
       final (startDate, endDate) = filter.getDates();
 
       // 1. Filter by Date Range and soft delete
-      var filtered = transactions.where((tx) {
+      final inRangeTransactions = transactions.where((tx) {
         if (tx.isDeleted) return false;
         final inRange = (tx.date.isAfter(startDate) || tx.date.isAtSameMomentAs(startDate)) &&
             (tx.date.isBefore(endDate) || tx.date.isAtSameMomentAs(endDate));
         return inRange;
       }).toList();
 
-      // 2. Filter by Transaction Kind
-      if (filter.kind != null) {
-        filtered = filtered.where((tx) => tx.kind == filter.kind).toList();
-      }
+      // 2. Filter by Transaction Kind for reports (if user selected expense or income)
+      final periodTransactions = filter.kind != null
+          ? inRangeTransactions.where((tx) => tx.kind == filter.kind).toList()
+          : inRangeTransactions;
 
-      // 3. Filter by Category
-      if (filter.selectedCategoryId != null) {
-        filtered =
-            filtered.where((tx) => tx.categoryId == filter.selectedCategoryId).toList();
-      }
-
-      // 4. Filter by Search Query
-      if (filter.searchQuery.isNotEmpty) {
-        final query = filter.searchQuery.toLowerCase();
-        filtered = filtered.where((tx) {
-          final tMatch = tx.title.toLowerCase().contains(query);
-          final dMatch = tx.description?.toLowerCase().contains(query) ?? false;
-          return tMatch || dMatch;
-        }).toList();
-      }
-
-      // 5. Sorting
-      filtered.sort((a, b) {
-        int comparison;
-        if (filter.sortByAmount) {
-          comparison = a.amount.compareTo(b.amount);
-        } else {
-          comparison = a.date.compareTo(b.date);
-        }
-        return filter.sortAscending ? comparison : -comparison;
-      });
-
-      // 6. Summaries & Breakdown Calculations
+      // 3. Summaries & Breakdown Calculations
       double income = 0.0;
       double expense = 0.0;
       final fullCategoryMap = <String, CategorySummary>{};
       final timelineMap = <String, TimelineDataPoint>{};
 
-      for (final tx in filtered) {
+      for (final tx in inRangeTransactions) {
         final isExp = tx.kind == TransactionKind.expense;
         if (isExp) {
           expense += tx.amount;
@@ -308,9 +301,9 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
         );
       }
 
-      // Group categories based on the relevant view (if kind is income, group income, otherwise expense)
+      // Group categories for the pie chart view (expenses by default, or income if kind is income)
       final relevantKind = filter.kind ?? TransactionKind.expense;
-      for (final tx in filtered.where((t) => t.kind == relevantKind)) {
+      for (final tx in inRangeTransactions.where((t) => t.kind == relevantKind)) {
         final catId = tx.categoryId;
         final existing = fullCategoryMap[catId];
         fullCategoryMap[catId] = CategorySummary(
@@ -333,32 +326,66 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
           ? ((topCat.amount / relevantTotal) * 100)
           : 0.0;
 
-      // Aggregate into Top N + Others if requested
+      // Aggregate into user-chosen categories + Others
       final aggregatedCategoryMap = <String, CategorySummary>{};
-      final n = filter.topCategoriesCount;
+      if (filter.visibleCategoryIds == null) {
+        // All categories are shown individually
+        for (final cat in sortedCategories) {
+          aggregatedCategoryMap[cat.categoryId] = cat;
+        }
+      } else {
+        final chosen = filter.visibleCategoryIds!;
+        double unchosenSum = 0.0;
 
-      if (n > 0 && sortedCategories.length > n) {
-        for (var i = 0; i < n; i++) {
-          aggregatedCategoryMap[sortedCategories[i].categoryId] = sortedCategories[i];
+        for (final cat in sortedCategories) {
+          if (chosen.contains(cat.categoryId)) {
+            aggregatedCategoryMap[cat.categoryId] = cat;
+          } else {
+            unchosenSum += cat.amount;
+          }
         }
-        double otherSum = 0.0;
-        for (var i = n; i < sortedCategories.length; i++) {
-          otherSum += sortedCategories[i].amount;
-        }
-        if (otherSum > 0) {
+
+        if (unchosenSum > 0) {
           aggregatedCategoryMap['other_aggregated'] = CategorySummary(
             categoryId: 'other_aggregated',
             name: 'أخرى (باقي الفئات)',
             color: 0xFF8A94A6,
             icon: Icons.more_horiz.codePoint.toString(),
-            amount: otherSum,
+            amount: unchosenSum,
           );
         }
-      } else {
-        for (final cat in sortedCategories) {
-          aggregatedCategoryMap[cat.categoryId] = cat;
-        }
       }
+
+      // 4. Filter transactions for the listing at the bottom:
+      var listTransactions = List<TransactionModel>.from(periodTransactions);
+
+      // Filter list by selected category
+      if (filter.selectedCategoryId != null) {
+        listTransactions = listTransactions
+            .where((tx) => tx.categoryId == filter.selectedCategoryId)
+            .toList();
+      }
+
+      // Filter list by search query
+      if (filter.searchQuery.isNotEmpty) {
+        final query = filter.searchQuery.toLowerCase();
+        listTransactions = listTransactions.where((tx) {
+          final tMatch = tx.title.toLowerCase().contains(query);
+          final dMatch = tx.description?.toLowerCase().contains(query) ?? false;
+          return tMatch || dMatch;
+        }).toList();
+      }
+
+      // Sort list
+      listTransactions.sort((a, b) {
+        int comparison;
+        if (filter.sortByAmount) {
+          comparison = a.amount.compareTo(b.amount);
+        } else {
+          comparison = a.date.compareTo(b.date);
+        }
+        return filter.sortAscending ? comparison : -comparison;
+      });
 
       // Sort timeline data points by date ascending
       final timelineList = timelineMap.values.toList()
@@ -371,10 +398,10 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
       final savingsRate = income > 0 ? (((income - expense) / income) * 100) : 0.0;
 
       return ReportsState(
-        transactions: filtered,
+        transactions: listTransactions,
         totalIncome: income,
         totalExpense: expense,
-        count: filtered.length,
+        count: listTransactions.length,
         categoryBreakdown: aggregatedCategoryMap,
         allCategoriesBreakdown: fullCategoryMap,
         timelineData: timelineList,

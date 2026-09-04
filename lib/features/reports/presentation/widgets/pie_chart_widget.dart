@@ -16,10 +16,12 @@ class PieChartWidget extends ConsumerWidget {
   const PieChartWidget({
     super.key,
     required this.breakdown,
+    required this.allCategories,
     required this.totalExpense,
   });
 
   final Map<String, CategorySummary> breakdown;
+  final Map<String, CategorySummary> allCategories;
   final double totalExpense;
 
   @override
@@ -63,38 +65,135 @@ class PieChartWidget extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Top N Aggregation Pill Selector ───────────────────────────────
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isArabic ? 'عرض الفئات:' : 'Show Categories:',
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+        // ── Category Inclusion Filter Bar (Choose which categories to show) ──
+        if (allCategories.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildTopNPill(context, ref, count: 2, label: isArabic ? 'أعلى 2' : 'Top 2', current: filter.topCategoriesCount),
-                    const SizedBox(width: AppSpacing.xs),
-                    _buildTopNPill(context, ref, count: 3, label: isArabic ? 'أعلى 3' : 'Top 3', current: filter.topCategoriesCount),
-                    const SizedBox(width: AppSpacing.xs),
-                    _buildTopNPill(context, ref, count: 4, label: isArabic ? 'أعلى 4' : 'Top 4', current: filter.topCategoriesCount),
-                    const SizedBox(width: AppSpacing.xs),
-                    _buildTopNPill(context, ref, count: 5, label: isArabic ? 'أعلى 5' : 'Top 5', current: filter.topCategoriesCount),
-                    const SizedBox(width: AppSpacing.xs),
-                    _buildTopNPill(context, ref, count: 0, label: isArabic ? 'الكل' : 'All', current: filter.topCategoriesCount),
+                    Text(
+                      isArabic ? 'تحديد فئات التقرير:' : 'Select Report Categories:',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => ref
+                              .read(reportsFilterProvider.notifier)
+                              .selectAllVisibleCategories(),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              isArabic ? 'تحديد الكل' : 'Select All',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '|',
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).colorScheme.outlineVariant,
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        InkWell(
+                          onTap: () => ref
+                              .read(reportsFilterProvider.notifier)
+                              .deselectAllVisibleCategories(),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              isArabic ? 'إلغاء التحديد' : 'Deselect All',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.xs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: allCategories.values.map((cat) {
+                      final isChosen = filter.visibleCategoryIds == null ||
+                          filter.visibleCategoryIds!.contains(cat.categoryId);
+                      final color = Color(cat.color);
+                      final iconData =
+                          IconResolver.fromCodePointString(cat.icon);
+
+                      return Padding(
+                        padding: const EdgeInsets.only(left: AppSpacing.xs),
+                        child: FilterChip(
+                          avatar: CircleAvatar(
+                            backgroundColor: color.withValues(alpha: 0.2),
+                            child: Icon(iconData, color: color, size: 12),
+                          ),
+                          label: Text(
+                            cat.name,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontWeight: isChosen
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isChosen
+                                  ? color
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                            ),
+                          ),
+                          selected: isChosen,
+                          selectedColor: color.withValues(alpha: 0.15),
+                          checkmarkColor: color,
+                          side: BorderSide(
+                            color: isChosen
+                                ? color
+                                : Theme.of(context).colorScheme.outlineVariant,
+                            width: isChosen ? 1.5 : 1,
+                          ),
+                          onSelected: (_) {
+                            final allIds = allCategories.keys.toSet();
+                            ref
+                                .read(reportsFilterProvider.notifier)
+                                .toggleVisibleCategory(cat.categoryId, allIds);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
 
         // ── Donut Chart ───────────────────────────────────────────────────
         SizedBox(
@@ -304,40 +403,6 @@ class PieChartWidget extends ConsumerWidget {
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildTopNPill(
-    BuildContext context,
-    WidgetRef ref, {
-    required int count,
-    required String label,
-    required int current,
-  }) {
-    final isSelected = current == count;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return InkWell(
-      onTap: () {
-        ref.read(reportsFilterProvider.notifier).setTopCategoriesCount(count);
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.labelSmall.copyWith(
-            color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            fontSize: 11,
-          ),
-        ),
-      ),
     );
   }
 }

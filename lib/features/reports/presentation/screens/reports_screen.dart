@@ -596,6 +596,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                         child: _selectedChartTab == 0
                             ? PieChartWidget(
                                 breakdown: reportsState.categoryBreakdown,
+                                allCategories: reportsState.allCategoriesBreakdown,
                                 totalExpense: reportsState.totalExpense,
                               )
                             : SizedBox(
