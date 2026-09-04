@@ -9,6 +9,7 @@ import '../../../../core/theme/spacing.dart';
 import '../../../../core/theme/radius.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/router/app_router.dart';
@@ -31,11 +32,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _chartTabController;
   final TextEditingController _searchController = TextEditingController();
+  int _selectedChartTab = 0;
 
   @override
   void initState() {
     super.initState();
     _chartTabController = TabController(length: 2, vsync: this);
+    _chartTabController.addListener(() {
+      if (!_chartTabController.indexIsChanging &&
+          _chartTabController.index != _selectedChartTab) {
+        setState(() {
+          _selectedChartTab = _chartTabController.index;
+        });
+      }
+    });
   }
 
   @override
@@ -61,9 +71,127 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     }
   }
 
+  void _showCategoryFilterPicker(
+    BuildContext context,
+    WidgetRef ref,
+    Map<String, CategorySummary> categories,
+  ) {
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final currentSelected = ref.read(reportsFilterProvider).selectedCategoryId;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  isArabic ? 'تصفية حسب الفئة' : 'Filter by Category',
+                  style: AppTextStyles.titleMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ListTile(
+                  leading: const Icon(Icons.all_inclusive_rounded),
+                  title: Text(isArabic ? 'جميع الفئات' : 'All Categories'),
+                  selected: currentSelected == null,
+                  trailing: currentSelected == null
+                      ? const Icon(Icons.check, color: AppColors.primary)
+                      : null,
+                  onTap: () {
+                    ref.read(reportsFilterProvider.notifier).setCategory(null);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const Divider(),
+                if (categories.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      isArabic
+                          ? 'لا توجد فئات متاحة في الفترة المحددة'
+                          : 'No categories available for selected range',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.45,
+                    ),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: categories.values.map((summary) {
+                        final isSel = currentSelected == summary.categoryId;
+                        final color = Color(summary.color);
+                        final iconData =
+                            IconResolver.fromCodePointString(summary.icon);
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: color.withValues(alpha: 0.15),
+                            child: Icon(iconData, color: color, size: 18),
+                          ),
+                          title: Text(summary.name),
+                          subtitle: Text(
+                            CurrencyFormatter.format(summary.amount),
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.start,
+                          ),
+                          selected: isSel,
+                          trailing: isSel
+                              ? Icon(Icons.check, color: color)
+                              : null,
+                          onTap: () {
+                            ref
+                                .read(reportsFilterProvider.notifier)
+                                .setCategory(summary.categoryId);
+                            Navigator.pop(ctx);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context)!;
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final currentLocale = Localizations.localeOf(context).languageCode;
     final filter = ref.watch(reportsFilterProvider);
     final reportsState = ref.watch(reportsStateProvider);
@@ -110,36 +238,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        reverse: true,
                         child: Row(
                           children: [
                             FilterChip(
-                              label: Text(
-                                filter.timeRange == ReportsTimeRange.custom &&
-                                        filter.customStartDate != null
-                                    ? '${DateFormatter.formatDate(filter.customStartDate!, locale: currentLocale)} - ${DateFormatter.formatDate(filter.customEndDate!, locale: currentLocale)}'
-                                    : localizations.customDateRange,
-                              ),
-                              selected: filter.timeRange == ReportsTimeRange.custom,
-                              onSelected: (_) => _selectCustomDateRange(context),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-
-                            FilterChip(
-                              label: Text(localizations.yearly),
-                              selected: filter.timeRange == ReportsTimeRange.yearly,
+                              label: Text(localizations.daily),
+                              selected: filter.timeRange == ReportsTimeRange.today,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
-                                  .setTimeRange(ReportsTimeRange.yearly),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-
-                            FilterChip(
-                              label: Text(localizations.monthly),
-                              selected: filter.timeRange == ReportsTimeRange.monthly,
-                              onSelected: (_) => ref
-                                  .read(reportsFilterProvider.notifier)
-                                  .setTimeRange(ReportsTimeRange.monthly),
+                                  .setTimeRange(ReportsTimeRange.today),
                             ),
                             const SizedBox(width: AppSpacing.sm),
 
@@ -153,11 +259,52 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
-                              label: Text(localizations.daily),
-                              selected: filter.timeRange == ReportsTimeRange.today,
+                              label: Text(localizations.monthly),
+                              selected: filter.timeRange == ReportsTimeRange.monthly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
-                                  .setTimeRange(ReportsTimeRange.today),
+                                  .setTimeRange(ReportsTimeRange.monthly),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+
+                            // Customizable 2 Months Range
+                            FilterChip(
+                              label: Text(isArabic ? 'آخر شهرين' : 'Last 2 Months'),
+                              selected: filter.timeRange == ReportsTimeRange.lastTwoMonths,
+                              onSelected: (_) => ref
+                                  .read(reportsFilterProvider.notifier)
+                                  .setTimeRange(ReportsTimeRange.lastTwoMonths),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+
+                            // Customizable 3 Months Range
+                            FilterChip(
+                              label: Text(isArabic ? 'آخر 3 أشهر' : 'Last 3 Months'),
+                              selected: filter.timeRange == ReportsTimeRange.lastThreeMonths,
+                              onSelected: (_) => ref
+                                  .read(reportsFilterProvider.notifier)
+                                  .setTimeRange(ReportsTimeRange.lastThreeMonths),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+
+                            FilterChip(
+                              label: Text(localizations.yearly),
+                              selected: filter.timeRange == ReportsTimeRange.yearly,
+                              onSelected: (_) => ref
+                                  .read(reportsFilterProvider.notifier)
+                                  .setTimeRange(ReportsTimeRange.yearly),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+
+                            FilterChip(
+                              label: Text(
+                                filter.timeRange == ReportsTimeRange.custom &&
+                                        filter.customStartDate != null
+                                    ? '${DateFormatter.formatDate(filter.customStartDate!, locale: currentLocale)} - ${DateFormatter.formatDate(filter.customEndDate!, locale: currentLocale)}'
+                                    : localizations.customDateRange,
+                              ),
+                              selected: filter.timeRange == ReportsTimeRange.custom,
+                              onSelected: (_) => _selectCustomDateRange(context),
                             ),
                           ],
                         ),
@@ -267,12 +414,153 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                     ),
                   ),
 
+                  // ── Informational Insights Cards Row ────────────────────────
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Row(
+                        children: [
+                          // Daily Average Spending
+                          Expanded(
+                            child: AppCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.today_rounded,
+                                    size: 20,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    CurrencyFormatter.format(
+                                      reportsState.dailyAverageExpense,
+                                      showSymbol: false,
+                                    ),
+                                    style: AppTextStyles.titleSmall.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isArabic ? 'معدل يومي' : 'Daily Avg',
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+
+                          // Top Expense Category
+                          Expanded(
+                            child: AppCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.pie_chart_outline_rounded,
+                                    size: 20,
+                                    color: AppColors.expense,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    reportsState.topCategoryName ??
+                                        (isArabic ? 'لا توجد' : 'None'),
+                                    style: AppTextStyles.titleSmall.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    reportsState.topCategoryPercentage > 0
+                                        ? '${reportsState.topCategoryPercentage.toStringAsFixed(0)}% من الصرف'
+                                        : (isArabic ? 'أعلى فئة' : 'Top Category'),
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+
+                          // Savings Rate
+                          Expanded(
+                            child: AppCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.savings_outlined,
+                                    size: 20,
+                                    color: reportsState.savingsRate >= 0
+                                        ? AppColors.income
+                                        : AppColors.expense,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '${reportsState.savingsRate >= 0 ? '+' : ''}${reportsState.savingsRate.toStringAsFixed(0)}%',
+                                    style: AppTextStyles.titleSmall.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: reportsState.savingsRate >= 0
+                                          ? AppColors.income
+                                          : AppColors.expense,
+                                    ),
+                                    maxLines: 1,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isArabic ? 'نسبة الادخار' : 'Savings Rate',
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
                   // ── Chart Tab Bar ──────────────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.lg,
+                        vertical: AppSpacing.sm,
                       ),
                       child: Container(
                         decoration: BoxDecoration(
@@ -285,6 +573,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           labelColor: Theme.of(context).colorScheme.onSurface,
                           unselectedLabelColor:
                               Theme.of(context).colorScheme.onSurfaceVariant,
+                          onTap: (index) {
+                            setState(() {
+                              _selectedChartTab = index;
+                            });
+                          },
                           tabs: [
                             Tab(text: localizations.categoryDistribution),
                             Tab(text: localizations.activityChart),
@@ -300,21 +593,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                       child: AppCard(
                         padding: const EdgeInsets.all(AppSpacing.md),
-                        child: SizedBox(
-                          height: 280,
-                          child: TabBarView(
-                            controller: _chartTabController,
-                            children: [
-                              PieChartWidget(
+                        child: _selectedChartTab == 0
+                            ? PieChartWidget(
                                 breakdown: reportsState.categoryBreakdown,
                                 totalExpense: reportsState.totalExpense,
+                              )
+                            : SizedBox(
+                                height: 260,
+                                child: BarChartWidget(
+                                  timelineData: reportsState.timelineData,
+                                ),
                               ),
-                              BarChartWidget(
-                                timelineData: reportsState.timelineData,
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                   ),
@@ -329,7 +618,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                         bottom: AppSpacing.sm,
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
                             localizations.transactionsAndDetails,
@@ -350,74 +639,163 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           ),
                           const SizedBox(height: AppSpacing.sm),
 
-                          // Sort Action Bar
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  IconButton(
-                                    icon: Icon(
-                                      filter.sortAscending
-                                          ? Icons.arrow_upward_rounded
-                                          : Icons.arrow_downward_rounded,
-                                      size: 20,
-                                    ),
-                                    onPressed: () => ref
-                                        .read(reportsFilterProvider.notifier)
-                                        .toggleSortOrder(),
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs),
-
-                                  ChoiceChip(
-                                    label: Text(
-                                      filter.sortByAmount ? localizations.sortByAmount : localizations.sortByDate,
-                                      style: AppTextStyles.labelSmall,
-                                    ),
-                                    selected: true,
-                                    onSelected: (_) => ref
-                                        .read(reportsFilterProvider.notifier)
-                                        .toggleSortCriterion(),
-                                  ),
-                                ],
-                              ),
-
-                              Row(
-                                children: [
-                                  ChoiceChip(
-                                    label: Text(localizations.expensesFilter),
-                                    selected: filter.kind == TransactionKind.expense,
-                                    onSelected: (selected) {
+                          // Horizontally Scrollable Smooth Filter Bar (Fixes cramping!)
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                // Type Filters (الكل / مصروفات / دخل)
+                                ChoiceChip(
+                                  label: Text(localizations.all),
+                                  selected: filter.kind == null,
+                                  onSelected: (selected) {
+                                    if (selected) {
                                       ref
                                           .read(reportsFilterProvider.notifier)
-                                          .setKind(selected ? TransactionKind.expense : null);
-                                    },
+                                          .setKind(null);
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                ChoiceChip(
+                                  label: Text(localizations.expensesFilter),
+                                  selected: filter.kind == TransactionKind.expense,
+                                  onSelected: (selected) {
+                                    ref
+                                        .read(reportsFilterProvider.notifier)
+                                        .setKind(selected
+                                            ? TransactionKind.expense
+                                            : null);
+                                  },
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                ChoiceChip(
+                                  label: Text(localizations.incomeFilter),
+                                  selected: filter.kind == TransactionKind.income,
+                                  onSelected: (selected) {
+                                    ref
+                                        .read(reportsFilterProvider.notifier)
+                                        .setKind(selected
+                                            ? TransactionKind.income
+                                            : null);
+                                  },
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+
+                                // Separator
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+
+                                // Category Filter Chip
+                                FilterChip(
+                                  avatar: Icon(
+                                    filter.selectedCategoryId != null
+                                        ? Icons.category_rounded
+                                        : Icons.filter_list_rounded,
+                                    size: 16,
                                   ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  ChoiceChip(
-                                    label: Text(localizations.incomeFilter),
-                                    selected: filter.kind == TransactionKind.income,
-                                    onSelected: (selected) {
+                                  label: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        filter.selectedCategoryId != null
+                                            ? (reportsState.allCategoriesBreakdown[
+                                                        filter.selectedCategoryId]
+                                                    ?.name ??
+                                                (isArabic
+                                                    ? 'فئة محددة'
+                                                    : 'Filtered Category'))
+                                            : (isArabic
+                                                ? 'كل الفئات'
+                                                : 'All Categories'),
+                                        style: AppTextStyles.labelSmall,
+                                      ),
+                                      if (filter.selectedCategoryId != null) ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.close_rounded, size: 14),
+                                      ] else ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.arrow_drop_down_rounded,
+                                          size: 18,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  selected: filter.selectedCategoryId != null,
+                                  onSelected: (_) {
+                                    if (filter.selectedCategoryId != null) {
                                       ref
                                           .read(reportsFilterProvider.notifier)
-                                          .setKind(selected ? TransactionKind.income : null);
-                                    },
+                                          .setCategory(null);
+                                    } else {
+                                      _showCategoryFilterPicker(
+                                        context,
+                                        ref,
+                                        reportsState.allCategoriesBreakdown,
+                                      );
+                                    }
+                                  },
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+
+                                // Separator
+                                Container(
+                                  width: 1,
+                                  height: 24,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+
+                                // Sort Criterion Chip
+                                ChoiceChip(
+                                  avatar: Icon(
+                                    filter.sortByAmount
+                                        ? Icons.attach_money_rounded
+                                        : Icons.calendar_today_rounded,
+                                    size: 16,
                                   ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  ChoiceChip(
-                                    label: Text(localizations.all),
-                                    selected: filter.kind == null,
-                                    onSelected: (selected) {
-                                      if (selected) {
-                                        ref
-                                            .read(reportsFilterProvider.notifier)
-                                            .setKind(null);
-                                      }
-                                    },
+                                  label: Text(
+                                    filter.sortByAmount
+                                        ? localizations.sortByAmount
+                                        : localizations.sortByDate,
+                                    style: AppTextStyles.labelSmall,
                                   ),
-                                ],
-                              ),
-                            ],
+                                  selected: true,
+                                  onSelected: (_) => ref
+                                      .read(reportsFilterProvider.notifier)
+                                      .toggleSortCriterion(),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+
+                                // Sort Direction ActionChip
+                                ActionChip(
+                                  avatar: Icon(
+                                    filter.sortAscending
+                                        ? Icons.arrow_upward_rounded
+                                        : Icons.arrow_downward_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    filter.sortAscending
+                                        ? (isArabic ? 'تصاعدي' : 'Ascending')
+                                        : (isArabic ? 'تنازلي' : 'Descending'),
+                                    style: AppTextStyles.labelSmall,
+                                  ),
+                                  onPressed: () => ref
+                                      .read(reportsFilterProvider.notifier)
+                                      .toggleSortOrder(),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -468,3 +846,4 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     );
   }
 }
+
