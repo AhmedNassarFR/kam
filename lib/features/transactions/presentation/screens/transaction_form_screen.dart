@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/sync/sync_queue_helper.dart';
 import '../../../../core/services/analytics_service.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../categories/data/models/category_model.dart';
 import '../../../categories/presentation/providers/categories_provider.dart';
 import '../../../categories/presentation/widgets/category_picker_sheet.dart';
@@ -48,7 +49,20 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   late TimeOfDay _selectedTime;
   String? _receiptLocalPath;
   bool _isEditMode = false;
+  bool _hasManuallyChangedDate = false;
   TransactionModel? _existingTransaction;
+
+  CategoryModel? _findOtherCategory(List<CategoryModel> categories) {
+    if (categories.isEmpty) return null;
+    for (final cat in categories) {
+      if (cat.nameAr == 'أخرى' ||
+          cat.name.toLowerCase() == 'other' ||
+          cat.name.toLowerCase() == 'others') {
+        return cat;
+      }
+    }
+    return categories.last;
+  }
 
   @override
   void initState() {
@@ -111,7 +125,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       locale: Localizations.localeOf(context),
     );
     if (picked != null) {
-      setState(() => _selectedDate = picked);
+      setState(() {
+        _selectedDate = picked;
+        _hasManuallyChangedDate = true;
+      });
     }
   }
 
@@ -121,7 +138,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       initialTime: _selectedTime,
     );
     if (picked != null) {
-      setState(() => _selectedTime = picked);
+      setState(() {
+        _selectedTime = picked;
+        _hasManuallyChangedDate = true;
+      });
     }
   }
 
@@ -141,6 +161,17 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   Future<void> _saveTransaction() async {
     if (!_formKey.currentState!.validate()) return;
     final localizations = AppLocalizations.of(context)!;
+
+    // If no category chosen, automatically default/fall back to 'Others'
+    if (_selectedCategory == null) {
+      final categories = _isExpense
+          ? ref.read(expenseCategoriesProvider).valueOrNull
+          : ref.read(incomeCategoriesProvider).valueOrNull;
+      if (categories != null && categories.isNotEmpty) {
+        _selectedCategory = _findOtherCategory(categories);
+      }
+    }
+
     if (_selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -166,13 +197,19 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final txId = _existingTransaction?.id ?? const Uuid().v4();
     final now = DateTime.now();
 
-    final transactionDateTime = DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      _selectedTime.hour,
-      _selectedTime.minute,
-    );
+    // Preserve original date when editing an existing transaction, unless explicitly changed
+    final DateTime transactionDateTime;
+    if (_isEditMode && !_hasManuallyChangedDate && _existingTransaction != null) {
+      transactionDateTime = _existingTransaction!.date;
+    } else {
+      transactionDateTime = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        _selectedTime.hour,
+        _selectedTime.minute,
+      );
+    }
 
     final transaction = TransactionModel(
       id: txId,
@@ -296,13 +333,26 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       body: categoriesAsync.when(
         data: (categories) {
           if (_selectedCategory == null && categories.isNotEmpty) {
-            _selectedCategory = categories.first;
+            _selectedCategory = _findOtherCategory(categories);
           } else if (_selectedCategory != null &&
               !categories.any((c) => c.id == _selectedCategory!.id)) {
-            _selectedCategory = categories.isNotEmpty ? categories.first : null;
+            _selectedCategory = _findOtherCategory(categories);
           }
 
-          final topCategories = categories.take(4).toList();
+          // Build dynamic quick categories:
+          // 1. "Other" category always available
+          final otherCat = _findOtherCategory(categories);
+          // 2. Top common categories excluding "Other"
+          final topCommon = categories.where((c) => c.id != otherCat?.id).take(4).toList();
+          final quickCategories = <CategoryModel>[];
+          if (otherCat != null) {
+            quickCategories.add(otherCat);
+          }
+          quickCategories.addAll(topCommon);
+          // 3. If currently selected category is not in quickCategories, insert it directly
+          if (_selectedCategory != null && !quickCategories.any((c) => c.id == _selectedCategory!.id)) {
+            quickCategories.insert(1, _selectedCategory!);
+          }
 
           return SafeArea(
             child: Form(
@@ -453,34 +503,126 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xl2),
 
-                    Text(
-                      localizations.category,
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.bold,
+                    // ── Category Header & Selected Category Card ────────────
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => _showCategoryPicker(categories),
+                          icon: const Icon(Icons.grid_view_rounded, size: 16),
+                          label: Text(localizations.showAll),
+                        ),
+                        Text(
+                          localizations.category,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+
+                    // ── Prominent Selected Category Card ────────────────────
+                    InkWell(
+                      onTap: () => _showCategoryPicker(categories),
+                      borderRadius: AppRadius.card,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedCategory != null
+                              ? Color(_selectedCategory!.colorValue).withValues(alpha: 0.08)
+                              : Theme.of(context).colorScheme.surfaceContainerLow,
+                          borderRadius: AppRadius.card,
+                          border: Border.all(
+                            color: _selectedCategory != null
+                                ? Color(_selectedCategory!.colorValue).withValues(alpha: 0.5)
+                                : Theme.of(context).colorScheme.outlineVariant,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                            const Spacer(),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  localizations.selectCategoryTitle,
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                Text(
+                                  _selectedCategory != null ? _selectedCategory!.nameAr : 'أخرى',
+                                  style: AppTextStyles.titleMedium.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: _selectedCategory != null
+                                        ? Color(_selectedCategory!.colorValue)
+                                        : Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: _selectedCategory != null
+                                    ? Color(_selectedCategory!.colorValue).withValues(alpha: 0.18)
+                                    : Theme.of(context).colorScheme.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                _selectedCategory != null
+                                    ? IconResolver.fromCodePointString(_selectedCategory!.icon)
+                                    : Icons.category_rounded,
+                                color: _selectedCategory != null
+                                    ? Color(_selectedCategory!.colorValue)
+                                    : Theme.of(context).colorScheme.primary,
+                                size: 22,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
+
+                    // ── Quick Category Chips ────────────────────────────────
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       reverse: true,
                       child: Row(
                         children: [
                           Padding(
-                            padding: const EdgeInsets.only(left: AppSpacing.sm),
-                            child: ChoiceChip(
+                            padding: const EdgeInsets.only(left: AppSpacing.xs),
+                            child: ActionChip(
+                              avatar: const Icon(Icons.grid_view_rounded, size: 16),
                               label: Text(localizations.more),
-                              selected: _selectedCategory != null &&
-                                  !topCategories.contains(_selectedCategory),
-                              onSelected: (_) => _showCategoryPicker(categories),
+                              onPressed: () => _showCategoryPicker(categories),
                             ),
                           ),
-
-                          ...topCategories.map((cat) {
+                          ...quickCategories.map((cat) {
                             final isSelected = _selectedCategory?.id == cat.id;
                             final color = Color(cat.colorValue);
+                            final icon = IconResolver.fromCodePointString(cat.icon);
                             return Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 4),
                               child: ChoiceChip(
+                                avatar: Icon(
+                                  icon,
+                                  size: 16,
+                                  color: isSelected ? color : Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                                 label: Text(cat.nameAr),
                                 selected: isSelected,
                                 selectedColor: color.withValues(alpha: 0.2),

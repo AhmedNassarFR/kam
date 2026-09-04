@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/icon_resolver.dart';
@@ -14,8 +16,8 @@ import '../../data/models/category_model.dart';
 import '../../domain/repositories/i_category_repository.dart';
 import '../providers/categories_provider.dart';
 
-/// Bottom sheet picker to select a category.
-class CategoryPickerSheet extends ConsumerWidget {
+/// Bottom sheet picker to select a category with search and management support.
+class CategoryPickerSheet extends ConsumerStatefulWidget {
   const CategoryPickerSheet({
     super.key,
     required this.kind,
@@ -28,23 +30,44 @@ class CategoryPickerSheet extends ConsumerWidget {
   final ValueChanged<CategoryModel> onSelected;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CategoryPickerSheet> createState() => _CategoryPickerSheetState();
+}
+
+class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet> {
+  late final TextEditingController _searchController;
+  String _searchQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context)!;
-    final categoriesAsync = kind == CategoryKind.expense
+    final categoriesAsync = widget.kind == CategoryKind.expense
         ? ref.watch(expenseCategoriesProvider)
         : ref.watch(incomeCategoriesProvider);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      height: MediaQuery.of(context).size.height * 0.82,
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.md),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: AppRadius.bottomSheet,
       ),
       child: SafeArea(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // ── Header Bar ───────────────────────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -54,37 +77,117 @@ class CategoryPickerSheet extends ConsumerWidget {
                 ),
                 Text(
                   localizations.selectCategoryTitle,
-                  style: AppTextStyles.headlineSmall.copyWith(
+                  style: AppTextStyles.titleLarge.copyWith(
                     fontWeight: FontWeight.bold,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    context.push(AppRoutes.categories);
+                  },
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: Text(
+                    localizations.manageCategories,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.sm),
 
-            Flexible(
+            // ── Search Bar ───────────────────────────────────────────────
+            TextField(
+              controller: _searchController,
+              onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+              textDirection: TextDirection.rtl,
+              decoration: InputDecoration(
+                hintText: localizations.searchHint,
+                hintTextDirection: TextDirection.rtl,
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+                border: OutlineInputBorder(
+                  borderRadius: AppRadius.card,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadius.card,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            // ── Scrollable Categories Grid ───────────────────────────────
+            Expanded(
               child: categoriesAsync.when(
                 data: (categories) {
+                  final filtered = categories.where((cat) {
+                    if (_searchQuery.isEmpty) return true;
+                    return cat.nameAr.toLowerCase().contains(_searchQuery) ||
+                        cat.name.toLowerCase().contains(_searchQuery);
+                  }).toList();
+
+                  if (filtered.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.category_outlined,
+                            size: 48,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            localizations.noMatchingTransactions,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+                    physics: const BouncingScrollPhysics(),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 4,
-                      crossAxisSpacing: AppSpacing.md,
-                      mainAxisSpacing: AppSpacing.md,
-                      childAspectRatio: 0.85,
+                      crossAxisSpacing: AppSpacing.sm,
+                      mainAxisSpacing: AppSpacing.sm,
+                      childAspectRatio: 0.82,
                     ),
-                    itemCount: categories.length,
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final cat = categories[index];
-                      final isSelected = cat.id == selectedCategoryId;
+                      final cat = filtered[index];
+                      final isSelected = cat.id == widget.selectedCategoryId;
                       final catColor = Color(cat.colorValue);
-
                       final iconData = IconResolver.fromCodePointString(cat.icon);
 
                       return InkWell(
                         onTap: () {
-                          onSelected(cat);
+                          widget.onSelected(cat);
                           Navigator.pop(context);
                         },
                         borderRadius: AppRadius.card,
@@ -92,41 +195,68 @@ class CategoryPickerSheet extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? catColor.withValues(alpha: 0.15)
-                                : Colors.transparent,
+                                : Theme.of(context).colorScheme.surfaceContainerLow.withValues(alpha: 0.4),
                             borderRadius: AppRadius.card,
                             border: Border.all(
                               color: isSelected ? catColor : Colors.transparent,
-                              width: 1.5,
+                              width: isSelected ? 2.0 : 1.0,
                             ),
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: catColor.withValues(alpha: 0.12),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  iconData,
-                                  color: catColor,
-                                  size: 22,
-                                ),
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: catColor.withValues(alpha: 0.15),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      iconData,
+                                      color: catColor,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    Positioned(
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: BoxDecoration(
+                                          color: catColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.check,
+                                          size: 10,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                cat.nameAr,
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                  color: Theme.of(context).colorScheme.onSurface,
+                              const SizedBox(height: AppSpacing.xs),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: Text(
+                                  cat.nameAr,
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isSelected
+                                        ? catColor
+                                        : Theme.of(context).colorScheme.onSurface,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
                               ),
                             ],
                           ),
@@ -143,8 +273,9 @@ class CategoryPickerSheet extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
 
+            // ── Action Buttons ───────────────────────────────────────────
             AppButton(
               label: localizations.addNewCategory,
               variant: AppButtonVariant.secondary,
@@ -155,7 +286,7 @@ class CategoryPickerSheet extends ConsumerWidget {
                   context: context,
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
-                  builder: (context) => CategoryEditorSheet(kind: kind),
+                  builder: (context) => CategoryEditorSheet(kind: widget.kind),
                 );
               },
             ),

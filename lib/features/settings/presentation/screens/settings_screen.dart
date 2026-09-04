@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import '../../../../core/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -281,6 +283,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: '${localizations.day} ${settings.firstDayOfMonth}',
                       icon: Icons.calendar_month_outlined,
                       onTap: () => _showPicker(const FirstDayPickerSheet()),
+                    ),
+                    const Divider(height: 1),
+                    _buildSettingsTile(
+                      context,
+                      title: localizations.manageCategories,
+                      value: '${localizations.categoriesExpense} / ${localizations.categoriesIncome}',
+                      icon: Icons.category_outlined,
+                      onTap: () => context.push(AppRoutes.categories),
                     ),
                   ],
                 ),

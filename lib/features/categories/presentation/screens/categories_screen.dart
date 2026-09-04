@@ -53,16 +53,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
 
   Future<void> _deleteCategory(CategoryModel cat) async {
     final localizations = AppLocalizations.of(context)!;
-    if (cat.isDefault) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(localizations.cannotDeleteDefault),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -223,15 +213,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
                       icon: const Icon(Icons.edit_outlined, size: 20),
                       onPressed: () => _openCategoryEditor(cat, kind),
                     ),
-                    if (!cat.isDefault)
-                      IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: AppColors.error,
-                          size: 20,
-                        ),
-                        onPressed: () => _deleteCategory(cat),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
                       ),
+                      onPressed: () => _deleteCategory(cat),
+                    ),
 
                     const Spacer(),
 
