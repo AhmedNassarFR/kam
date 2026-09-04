@@ -12,6 +12,7 @@ import '../sync/sync_queue_helper.dart';
 import '../../features/transactions/data/models/transaction_model.dart';
 import '../../features/transactions/domain/repositories/i_transaction_repository.dart';
 import '../../features/categories/domain/repositories/i_category_repository.dart';
+import '../../features/categories/data/models/category_model.dart';
 import 'sms_transaction_parser.dart';
 
 /// Service managing bank SMS synchronization and real-time transaction recording.
@@ -164,11 +165,50 @@ class SmsService {
     final catRepo = getIt<ICategoryRepository>();
     final allCats = await catRepo.getAll();
 
-    // Default to "Other" / "أخرى" category
-    final category = allCats.firstWhere(
-      (c) => (c.nameAr == 'أخرى' || c.name.toLowerCase() == 'other') && c.kind == (parsed.kind == TransactionKind.expense ? CategoryKind.expense : CategoryKind.income),
+    // Match the 3 default SMS categories or fallback to 'Other' / 'أخرى'
+    CategoryModel? category;
+
+    switch (parsed.categoryType) {
+      case SmsCategoryType.instaPayReceived:
+        category = allCats
+            .where((c) =>
+                c.kind == CategoryKind.income &&
+                (c.name == 'InstaPay Received' || c.nameAr == 'استلام إنستاباي'))
+            .firstOrNull;
+        break;
+      case SmsCategoryType.instaPaySent:
+        category = allCats
+            .where((c) =>
+                c.kind == CategoryKind.expense &&
+                (c.name == 'InstaPay Sent' || c.nameAr == 'إرسال إنستاباي'))
+            .firstOrNull;
+        break;
+      case SmsCategoryType.purchased:
+        category = allCats
+            .where((c) =>
+                c.kind == CategoryKind.expense &&
+                (c.name == 'Purchased' ||
+                    c.name == 'InstaPay Purchase' ||
+                    c.nameAr == 'مشتريات إنستاباي'))
+            .firstOrNull;
+        break;
+      case SmsCategoryType.other:
+        break;
+    }
+
+    category ??= allCats.firstWhere(
+      (c) =>
+          (c.nameAr == 'أخرى' || c.name.toLowerCase() == 'other') &&
+          c.kind ==
+              (parsed.kind == TransactionKind.expense
+                  ? CategoryKind.expense
+                  : CategoryKind.income),
       orElse: () => allCats.firstWhere(
-        (c) => c.kind == (parsed.kind == TransactionKind.expense ? CategoryKind.expense : CategoryKind.income),
+        (c) =>
+            c.kind ==
+            (parsed.kind == TransactionKind.expense
+                ? CategoryKind.expense
+                : CategoryKind.income),
         orElse: () => allCats.first,
       ),
     );
@@ -179,7 +219,9 @@ class SmsService {
     final tx = TransactionModel(
       id: txId,
       title: parsed.displayTitle,
-      description: 'تم الرصد تلقائياً من رسالة بنك (${parsed.rawSender})',
+      description: parsed.detailedDescription.isNotEmpty
+          ? parsed.detailedDescription
+          : 'تم الرصد تلقائياً من رسالة بنك (${parsed.rawSender})',
       amount: parsed.amount,
       kind: parsed.kind,
       categoryId: category.id,

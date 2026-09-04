@@ -458,10 +458,22 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${DateFormatter.formatDate(tx.date, locale: currentLocale)} • ${tx.rawSender}',
+                                  [
+                                    if (tx.merchant != null &&
+                                        tx.merchant!.isNotEmpty)
+                                      tx.merchant!,
+                                    if (tx.cardOrAccount != null &&
+                                        tx.cardOrAccount!.isNotEmpty)
+                                      tx.cardOrAccount!,
+                                    '${DateFormatter.formatDate(tx.date, locale: currentLocale)} • ${tx.rawSender}',
+                                  ].join(' • '),
                                   style: AppTextStyles.labelSmall.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
