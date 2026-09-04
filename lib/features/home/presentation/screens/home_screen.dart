@@ -7,16 +7,35 @@ import '../../../../core/theme/spacing.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/home_provider.dart';
 import '../widgets/balance_summary_card.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/services/sms_service.dart';
 import '../widgets/quick_action_buttons.dart';
 import '../widgets/recent_transaction_list.dart';
 
 /// The primary landing screen of KAM.
 /// Shows current balance, income/expense summaries, quick actions, and recent transaction log.
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final smsService = getIt<SmsService>();
+      final granted = await smsService.requestPermissions();
+      if (granted && !smsService.isEnabled) {
+        await smsService.setEnabled(true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context)!;
     final homeState = ref.watch(homeStateProvider);
     final authState = ref.watch(authProvider);
