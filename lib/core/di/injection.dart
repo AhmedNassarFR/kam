@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../firebase_options.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:kam/core/services/analytics_service.dart';
+import 'package:kam/core/services/sms_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -97,6 +98,10 @@ Future<void> configureDependencies() async {
 
   getIt.registerLazySingleton<CategorySeederService>(
     () => CategorySeederService(getIt<ICategoryRepository>()),
+  );
+
+  getIt.registerLazySingleton<SmsService>(
+    () => SmsService(prefs),
   );
 
   // ── Milestone 10: Sync Queue Processor ───────────────────────────────────

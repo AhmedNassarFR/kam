@@ -5,6 +5,7 @@ import '../../features/reports/presentation/screens/reports_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/transactions/presentation/screens/transaction_form_screen.dart';
 import '../../features/categories/presentation/screens/categories_screen.dart';
+import '../../features/settings/presentation/screens/sms_settings_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../widgets/app_shell.dart';
@@ -19,6 +20,7 @@ abstract final class AppRoutes {
   static const String addIncome = '/add-income';
   static const String editTransaction = '/edit-transaction';
   static const String categories = '/categories';
+  static const String smsSettings = '/sms-settings';
 }
 
 /// Exposes the GoRouter instance reactive to Auth state.
@@ -103,6 +105,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.categories,
         builder: (context, state) => const CategoriesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.smsSettings,
+        builder: (context, state) => const SmsSettingsScreen(),
       ),
     ],
   );
