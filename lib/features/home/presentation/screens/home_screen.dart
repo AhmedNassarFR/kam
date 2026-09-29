@@ -21,17 +21,41 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final smsService = getIt<SmsService>();
-      final granted = await smsService.requestPermissions();
-      if (granted && !smsService.isEnabled) {
+      await _checkAndSyncSms();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAndSyncSms();
+    }
+  }
+
+  Future<void> _checkAndSyncSms() async {
+    final smsService = getIt<SmsService>();
+    final granted = await smsService.requestPermissions();
+    if (granted) {
+      if (!smsService.isEnabled) {
         await smsService.setEnabled(true);
       }
-    });
+      final imported = await smsService.processPendingBackgroundSms();
+      if (imported > 0 && mounted) {
+        ref.invalidate(transactionsStreamProvider);
+      }
+    }
   }
 
   @override

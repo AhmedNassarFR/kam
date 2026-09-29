@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'core/di/injection.dart';
 import 'core/router/app_router.dart';
@@ -29,6 +32,16 @@ Future<void> main() async {
 
   // Initialize Hive, open boxes, register adapters, seed categories
   await initApp();
+
+  if (Firebase.apps.isNotEmpty) {
+    FlutterError.onError = (errorDetails) {
+      FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+  }
 
   runApp(
     // ProviderScope enables Riverpod throughout the app

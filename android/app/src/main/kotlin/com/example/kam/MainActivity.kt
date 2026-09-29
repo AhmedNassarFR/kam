@@ -2,7 +2,10 @@ package com.example.kam
 
 import android.content.ContentResolver
 import android.database.Cursor
+import android.os.Handler
+import android.os.Looper
 import android.provider.Telephony
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -10,16 +13,25 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
+        private const val TAG = "KamMainActivity"
         private const val CHANNEL = "kam/sms_channel"
         private var methodChannel: MethodChannel? = null
 
-        fun onSmsReceived(sender: String, body: String, timestamp: Long) {
-            val data = mapOf(
-                "sender" to sender,
-                "body" to body,
-                "date" to timestamp
-            )
-            methodChannel?.invokeMethod("onSmsReceived", data)
+        fun onSmsReceived(sender: String, body: String, timestamp: Long): Boolean {
+            val channel = methodChannel ?: return false
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    val data = mapOf(
+                        "sender" to sender,
+                        "body" to body,
+                        "date" to timestamp
+                    )
+                    channel.invokeMethod("onSmsReceived", data)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error invoking onSmsReceived on MethodChannel", e)
+                }
+            }
+            return true
         }
     }
 
@@ -28,6 +40,15 @@ class MainActivity : FlutterActivity() {
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel?.setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
             when (call.method) {
+                "getPendingSms" -> {
+                    try {
+                        val pending = SmsReceiver.getPendingSms(applicationContext)
+                        SmsReceiver.clearPendingSms(applicationContext)
+                        result.success(pending)
+                    } catch (e: Exception) {
+                        result.error("PENDING_SMS_ERROR", e.message, null)
+                    }
+                }
                 "readBankSms" -> {
                     val senders = call.argument<List<String>>("senders") ?: emptyList()
                     val limit = call.argument<Int>("limit") ?: 100
@@ -117,5 +138,10 @@ class MainActivity : FlutterActivity() {
             }
         }
         return senders.toList()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        methodChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

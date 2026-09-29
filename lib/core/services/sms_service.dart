@@ -75,26 +75,32 @@ class SmsService {
 
   void _initChannel() {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'onSmsReceived') {
-        if (!isEnabled) return;
-        final args = call.arguments as Map<dynamic, dynamic>?;
-        if (args != null) {
-          final sender = args['sender'] as String? ?? '';
-          final body = args['body'] as String? ?? '';
-          final timestamp = args['date'] as int? ?? DateTime.now().millisecondsSinceEpoch;
-          final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
+      try {
+        if (call.method == 'onSmsReceived') {
+          if (!isEnabled) return;
+          final args = call.arguments as Map<dynamic, dynamic>?;
+          if (args != null) {
+            final sender = args['sender'] as String? ?? '';
+            final body = args['body'] as String? ?? '';
+            final timestamp =
+                args['date'] as int? ?? DateTime.now().millisecondsSinceEpoch;
+            final date = DateTime.fromMillisecondsSinceEpoch(timestamp);
 
-          // Check if sender matches any configured bank
-          final lowerSender = sender.toLowerCase();
-          final isBank = selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
+            // Check if sender matches any configured bank
+            final lowerSender = sender.toLowerCase();
+            final isBank =
+                selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
 
-          if (isBank) {
-            final parsed = SmsTransactionParser.parse(sender, body, date);
-            if (parsed != null) {
-              await importSingleTransaction(parsed);
+            if (isBank) {
+              final parsed = SmsTransactionParser.parse(sender, body, date);
+              if (parsed != null) {
+                await importSingleTransaction(parsed);
+              }
             }
           }
         }
+      } catch (e, stack) {
+        debugPrint('Error in SmsService._initChannel: $e\n$stack');
       }
     });
   }
@@ -160,8 +166,54 @@ class SmsService {
     }
   }
 
+  /// Checks and imports any pending SMS received while the app was closed or in background.
+  Future<int> processPendingBackgroundSms() async {
+    try {
+      final hasPermission = await requestPermissions();
+      if (!hasPermission) return 0;
+
+      final pending = await _channel.invokeMethod<List<dynamic>>('getPendingSms');
+      if (pending == null || pending.isEmpty) return 0;
+
+      var importedCount = 0;
+      for (final item in pending) {
+        if (item is Map) {
+          final sender = item['sender']?.toString() ?? '';
+          final body = item['body']?.toString() ?? '';
+          final dateMs = item['date'] as int? ?? DateTime.now().millisecondsSinceEpoch;
+          final date = DateTime.fromMillisecondsSinceEpoch(dateMs);
+
+          final lowerSender = sender.toLowerCase();
+          final isBank = selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
+          if (isBank) {
+            final parsed = SmsTransactionParser.parse(sender, body, date);
+            if (parsed != null) {
+              await importSingleTransaction(parsed);
+              importedCount++;
+            }
+          }
+        }
+      }
+      return importedCount;
+    } catch (e) {
+      debugPrint('Error processing pending background SMS: $e');
+      return 0;
+    }
+  }
+
   /// Imports a single parsed transaction into Hive local storage and queues for sync.
   Future<TransactionModel> importSingleTransaction(ParsedBankTransaction parsed) async {
+    final txRepo = getIt<ITransactionRepository>();
+    final existing = await txRepo.getAll();
+    final duplicate = existing.where((t) =>
+        t.amount == parsed.amount &&
+        t.kind == parsed.kind &&
+        t.date.difference(parsed.date).inMinutes.abs() < 2).firstOrNull;
+    if (duplicate != null) {
+      debugPrint('Skipping duplicate transaction: ${parsed.displayTitle} ${parsed.amount}');
+      return duplicate;
+    }
+
     final catRepo = getIt<ICategoryRepository>();
     final allCats = await catRepo.getAll();
 
