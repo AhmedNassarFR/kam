@@ -19,6 +19,8 @@ import '../../../../core/utils/icon_resolver.dart';
 import '../../../categories/data/models/category_model.dart';
 import '../../../categories/presentation/providers/categories_provider.dart';
 import '../../../categories/presentation/widgets/category_picker_sheet.dart';
+import '../../../settings/domain/i_settings_repository.dart';
+import '../../../../core/services/sms_service.dart';
 import '../../data/models/transaction_model.dart';
 import '../../domain/repositories/i_transaction_repository.dart';
 import '../widgets/receipt_picker_widget.dart';
@@ -255,6 +257,28 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         kind: _isExpense ? 'expense' : 'income',
         category: _selectedCategory!.name,
       );
+
+      // Trigger push notification for newly created transaction
+      try {
+        final smsService = getIt<SmsService>();
+        final settingsRepo = getIt<ISettingsRepository>();
+        final settings = await settingsRepo.get();
+        final lang = settings.language == AppLanguage.arabic ? 'ar' : 'en';
+
+        final catName = lang == 'ar'
+            ? (_selectedCategory!.nameAr.isNotEmpty ? _selectedCategory!.nameAr : _selectedCategory!.name)
+            : (_selectedCategory!.name.isNotEmpty ? _selectedCategory!.name : _selectedCategory!.nameAr);
+
+        await smsService.showTransactionPushNotification(
+          amount: transaction.amount,
+          currency: settings.currency,
+          isExpense: transaction.kind == TransactionKind.expense,
+          details: '$catName • ${transaction.title}',
+          language: lang,
+        );
+      } catch (e) {
+        debugPrint('Error triggering transaction notification: $e');
+      }
     }
 
     if (mounted) {

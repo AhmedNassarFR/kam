@@ -13,9 +13,10 @@ import '../../features/transactions/data/models/transaction_model.dart';
 import '../../features/transactions/domain/repositories/i_transaction_repository.dart';
 import '../../features/categories/domain/repositories/i_category_repository.dart';
 import '../../features/categories/data/models/category_model.dart';
+import '../../features/settings/domain/i_settings_repository.dart';
 import 'sms_transaction_parser.dart';
 
-/// Service managing bank SMS synchronization and real-time transaction recording.
+/// Service managing bank SMS synchronization, background processing, and real-time transaction recording.
 class SmsService {
   SmsService(this._prefs) {
     _initChannel();
@@ -26,6 +27,8 @@ class SmsService {
 
   static const String _kSmsEnabled = 'pref_sms_enabled';
   static const String _kSmsSenders = 'pref_sms_senders';
+  static const String _kBackgroundServiceEnabled = 'pref_background_service_enabled';
+  static const String _kLastSmsSyncTimestamp = 'pref_last_sms_sync_timestamp';
 
   /// Default bank sender identifiers common across Egypt and Arab countries.
   static const List<String> defaultSenders = [
@@ -46,16 +49,36 @@ class SmsService {
 
   bool get isEnabled => _prefs.getBool(_kSmsEnabled) ?? false;
 
+  bool get isBackgroundServiceEnabled =>
+      _prefs.getBool(_kBackgroundServiceEnabled) ?? true;
+
   List<String> get selectedSenders {
     return _prefs.getStringList(_kSmsSenders) ?? defaultSenders;
   }
 
   Future<void> setEnabled(bool enabled) async {
     await _prefs.setBool(_kSmsEnabled, enabled);
+    await syncSettingsToNative();
+    if (enabled && isBackgroundServiceEnabled) {
+      await startBackgroundService();
+    } else if (!enabled) {
+      await stopBackgroundService();
+    }
+  }
+
+  Future<void> setBackgroundServiceEnabled(bool enabled) async {
+    await _prefs.setBool(_kBackgroundServiceEnabled, enabled);
+    await syncSettingsToNative();
+    if (enabled && isEnabled) {
+      await startBackgroundService();
+    } else {
+      await stopBackgroundService();
+    }
   }
 
   Future<void> setSelectedSenders(List<String> senders) async {
     await _prefs.setStringList(_kSmsSenders, senders);
+    await syncSettingsToNative();
   }
 
   Future<void> addSender(String sender) async {
@@ -71,6 +94,77 @@ class SmsService {
     final list = List<String>.from(selectedSenders);
     list.remove(sender.trim());
     await setSelectedSenders(list);
+  }
+
+  /// Syncs configuration (enabled status, background service, senders, language, currency)
+  /// directly to native Android SharedPreferences so native SMS components have real-time access.
+  Future<void> syncSettingsToNative() async {
+    try {
+      final settingsRepo = getIt<ISettingsRepository>();
+      final settings = await settingsRepo.get();
+      final lang = settings.language == AppLanguage.arabic ? 'ar' : 'en';
+      final currency = settings.currency;
+
+      await _channel.invokeMethod('syncSettingsToNative', {
+        'smsEnabled': isEnabled,
+        'bgServiceEnabled': isBackgroundServiceEnabled,
+        'senders': selectedSenders,
+        'language': lang,
+        'currency': currency,
+      });
+    } catch (e) {
+      debugPrint('Error syncing settings to native: $e');
+    }
+  }
+
+  /// Starts the persistent Android Foreground Service.
+  Future<void> startBackgroundService() async {
+    try {
+      await syncSettingsToNative();
+      await _channel.invokeMethod('startBackgroundService');
+    } catch (e) {
+      debugPrint('Error starting background service: $e');
+    }
+  }
+
+  /// Stops the persistent Android Foreground Service.
+  Future<void> stopBackgroundService() async {
+    try {
+      await _channel.invokeMethod('stopBackgroundService');
+    } catch (e) {
+      debugPrint('Error stopping background service: $e');
+    }
+  }
+
+  /// Checks whether the persistent background service is currently running.
+  Future<bool> isBackgroundServiceRunning() async {
+    try {
+      final running = await _channel.invokeMethod<bool>('isBackgroundServiceRunning');
+      return running ?? false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Displays a rich push notification for a recorded transaction.
+  Future<void> showTransactionPushNotification({
+    required double amount,
+    required String currency,
+    required bool isExpense,
+    required String details,
+    required String language,
+  }) async {
+    try {
+      await _channel.invokeMethod('showTransactionNotification', {
+        'amount': amount.toStringAsFixed(2),
+        'currency': currency,
+        'isExpense': isExpense,
+        'details': details,
+        'language': language,
+      });
+    } catch (e) {
+      debugPrint('Error showing transaction push notification: $e');
+    }
   }
 
   void _initChannel() {
@@ -94,7 +188,7 @@ class SmsService {
             if (isBank) {
               final parsed = SmsTransactionParser.parse(sender, body, date);
               if (parsed != null) {
-                await importSingleTransaction(parsed);
+                await importSingleTransaction(parsed, showNotification: true);
               }
             }
           }
@@ -105,12 +199,112 @@ class SmsService {
     });
   }
 
-  /// Checks and requests SMS reading permissions.
+  /// Checks and requests both SMS reading and Notification permissions simultaneously.
   Future<bool> requestPermissions() async {
-    final status = await Permission.sms.status;
-    if (status.isGranted) return true;
-    final result = await Permission.sms.request();
-    return result.isGranted;
+    final statuses = await [
+      Permission.sms,
+      Permission.notification,
+    ].request();
+
+    return statuses[Permission.sms]?.isGranted ?? false;
+  }
+
+  /// Checks if notification permission is currently granted.
+  Future<bool> isNotificationPermissionGranted() async {
+    return await Permission.notification.isGranted;
+  }
+
+  /// Requests notification permission explicitly, directing user to App Settings if permanently denied.
+  Future<bool> requestNotificationPermission() async {
+    final status = await Permission.notification.request();
+    if (status.isPermanentlyDenied) {
+      await openAppSettings();
+    }
+    return status.isGranted;
+  }
+
+  /// Drains any SMS captured by the background broadcast receiver while the app was closed.
+  Future<int> processPendingBackgroundSms() async {
+    if (!isEnabled) return 0;
+    try {
+      final hasPermission = await requestPermissions();
+      if (!hasPermission) return 0;
+
+      final pending = await _channel.invokeMethod<List<dynamic>>('getPendingSms');
+      if (pending == null || pending.isEmpty) return 0;
+
+      var importedCount = 0;
+      for (final item in pending) {
+        if (item is Map) {
+          final sender = item['sender']?.toString() ?? '';
+          final body = item['body']?.toString() ?? '';
+          final dateMs = item['date'] as int? ?? DateTime.now().millisecondsSinceEpoch;
+          final date = DateTime.fromMillisecondsSinceEpoch(dateMs);
+
+          final lowerSender = sender.toLowerCase();
+          final isBank = selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
+          if (isBank) {
+            final parsed = SmsTransactionParser.parse(sender, body, date);
+            if (parsed != null) {
+              // Already notified via native receiver when captured in background
+              final tx = await importSingleTransaction(parsed, showNotification: false);
+              if (tx != null) {
+                importedCount++;
+              }
+            }
+          }
+        }
+      }
+      return importedCount;
+    } catch (e) {
+      debugPrint('Error processing pending background SMS: $e');
+      return 0;
+    }
+  }
+
+  /// Alias for processPendingBackgroundSms
+  Future<int> fetchAndProcessPendingBackgroundSms() => processPendingBackgroundSms();
+
+  /// Performs an automatic delta sync of incoming bank SMS messages received since last check.
+  Future<int> autoSyncRecentBankSms() async {
+    if (!isEnabled) return 0;
+    try {
+      final hasPermission = await requestPermissions();
+      if (!hasPermission) return 0;
+
+      final lastSync = _prefs.getInt(_kLastSmsSyncTimestamp) ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      final rawList = await _channel.invokeMethod<List<dynamic>>('readBankSms', {
+        'senders': selectedSenders,
+        'limit': 50,
+        'sinceTimestamp': lastSync,
+      });
+
+      await _prefs.setInt(_kLastSmsSyncTimestamp, now);
+
+      if (rawList == null || rawList.isEmpty) return 0;
+
+      var count = 0;
+      for (final item in rawList) {
+        if (item is Map) {
+          final sender = item['sender']?.toString() ?? '';
+          final body = item['body']?.toString() ?? '';
+          final dateMs = item['date'] as int? ?? now;
+          final date = DateTime.fromMillisecondsSinceEpoch(dateMs);
+
+          final parsed = SmsTransactionParser.parse(sender, body, date);
+          if (parsed != null) {
+            final tx = await importSingleTransaction(parsed, showNotification: false);
+            if (tx != null) count++;
+          }
+        }
+      }
+      return count;
+    } catch (e) {
+      debugPrint('Error in autoSyncRecentBankSms: $e');
+      return 0;
+    }
   }
 
   /// Fetches distinct sender addresses from recent SMS in the user's phone inbox.
@@ -166,58 +360,33 @@ class SmsService {
     }
   }
 
-  /// Checks and imports any pending SMS received while the app was closed or in background.
-  Future<int> processPendingBackgroundSms() async {
-    try {
-      final hasPermission = await requestPermissions();
-      if (!hasPermission) return 0;
-
-      final pending = await _channel.invokeMethod<List<dynamic>>('getPendingSms');
-      if (pending == null || pending.isEmpty) return 0;
-
-      var importedCount = 0;
-      for (final item in pending) {
-        if (item is Map) {
-          final sender = item['sender']?.toString() ?? '';
-          final body = item['body']?.toString() ?? '';
-          final dateMs = item['date'] as int? ?? DateTime.now().millisecondsSinceEpoch;
-          final date = DateTime.fromMillisecondsSinceEpoch(dateMs);
-
-          final lowerSender = sender.toLowerCase();
-          final isBank = selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
-          if (isBank) {
-            final parsed = SmsTransactionParser.parse(sender, body, date);
-            if (parsed != null) {
-              await importSingleTransaction(parsed);
-              importedCount++;
-            }
-          }
-        }
-      }
-      return importedCount;
-    } catch (e) {
-      debugPrint('Error processing pending background SMS: $e');
-      return 0;
-    }
-  }
-
   /// Imports a single parsed transaction into Hive local storage and queues for sync.
-  Future<TransactionModel> importSingleTransaction(ParsedBankTransaction parsed) async {
+  /// Includes deduplication protection to prevent duplicate entries from multiple scans.
+  Future<TransactionModel?> importSingleTransaction(
+    ParsedBankTransaction parsed, {
+    bool showNotification = true,
+  }) async {
     final txRepo = getIt<ITransactionRepository>();
-    final existing = await txRepo.getRecent(limit: 50);
-    final duplicate = existing.where((t) =>
-        t.amount == parsed.amount &&
-        t.kind == parsed.kind &&
-        t.date.difference(parsed.date).inMinutes.abs() < 2).firstOrNull;
-    if (duplicate != null) {
+    final recent = await txRepo.getRecent(limit: 60);
+
+    // Deduplication check: same amount, kind, and timestamp within 3 minutes
+    final isDuplicate = recent.any((existing) {
+      if (existing.isDeleted) return false;
+      if (existing.kind != parsed.kind) return false;
+      if ((existing.amount - parsed.amount).abs() > 0.001) return false;
+      final diff = existing.date.difference(parsed.date).inSeconds.abs();
+      return diff < 180;
+    });
+
+    if (isDuplicate) {
       debugPrint('Skipping duplicate transaction: ${parsed.displayTitle} ${parsed.amount}');
-      return duplicate;
+      return null;
     }
 
     final catRepo = getIt<ICategoryRepository>();
     final allCats = await catRepo.getAll();
 
-    // Match the 3 default SMS categories or fallback to 'Other' / 'أخرى'
+    // Match default SMS categories or fallback to 'Other' / 'أخرى'
     CategoryModel? category;
 
     switch (parsed.categoryType) {
@@ -294,6 +463,22 @@ class SmsService {
       payload: tx.toJson(),
     );
 
+    if (showNotification) {
+      final settingsRepo = getIt<ISettingsRepository>();
+      final settings = await settingsRepo.get();
+      final lang = settings.language == AppLanguage.arabic ? 'ar' : 'en';
+
+      final details = '${category.nameAr.isNotEmpty ? category.nameAr : category.name} • ${parsed.rawSender}';
+
+      await showTransactionPushNotification(
+        amount: parsed.amount,
+        currency: settings.currency,
+        isExpense: parsed.kind == TransactionKind.expense,
+        details: details,
+        language: lang,
+      );
+    }
+
     return tx;
   }
 
@@ -301,8 +486,10 @@ class SmsService {
   Future<int> importTransactions(List<ParsedBankTransaction> list) async {
     var count = 0;
     for (final tx in list) {
-      await importSingleTransaction(tx);
-      count++;
+      final result = await importSingleTransaction(tx, showNotification: false);
+      if (result != null) {
+        count++;
+      }
     }
     return count;
   }

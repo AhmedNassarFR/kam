@@ -26,17 +26,125 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
   final SmsService _smsService = getIt<SmsService>();
 
   late bool _isEnabled;
+  late bool _isBackgroundServiceEnabled;
+  bool _isServiceRunning = false;
+  bool _isSyncingRecent = false;
   late List<String> _senders;
 
   bool _isScanning = false;
   bool _isImporting = false;
   List<ParsedBankTransaction> _scannedTransactions = [];
+  bool _hasNotificationPermission = true;
 
   @override
   void initState() {
     super.initState();
     _isEnabled = _smsService.isEnabled;
+    _isBackgroundServiceEnabled = _smsService.isBackgroundServiceEnabled;
     _senders = List<String>.from(_smsService.selectedSenders);
+    _checkServiceRunning();
+    _checkNotificationPermission();
+  }
+
+  Future<void> _checkNotificationPermission() async {
+    final granted = await _smsService.isNotificationPermissionGranted();
+    if (mounted) {
+      setState(() => _hasNotificationPermission = granted);
+    }
+  }
+
+  Future<void> _checkServiceRunning() async {
+    final running = await _smsService.isBackgroundServiceRunning();
+    if (mounted) {
+      setState(() => _isServiceRunning = running);
+    }
+  }
+
+  Future<void> _toggleBackgroundService(bool value) async {
+    await _smsService.setBackgroundServiceEnabled(value);
+    setState(() => _isBackgroundServiceEnabled = value);
+    await _checkServiceRunning();
+  }
+
+  Future<void> _testPushNotification(bool isExpense) async {
+    final hasNotifPermission = await _smsService.isNotificationPermissionGranted();
+    if (!hasNotifPermission) {
+      final granted = await _smsService.requestNotificationPermission();
+      await _checkNotificationPermission();
+      if (!granted && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('يرجى تفعيل إذن الإشعارات من إعدادات الهاتف لتصلك التنبيهات'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    final currentLocale = Localizations.localeOf(context).languageCode;
+    await _smsService.showTransactionPushNotification(
+      amount: isExpense ? 250.00 : 1500.00,
+      currency: 'EGP',
+      isExpense: isExpense,
+      details: isExpense
+          ? (currentLocale == 'ar' ? 'مشتريات • CIB' : 'Purchase • CIB')
+          : (currentLocale == 'ar' ? 'استلام إنستاباي • InstaPay' : 'InstaPay Received • InstaPay'),
+      language: currentLocale,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            currentLocale == 'ar'
+                ? 'تم إرسال إشعار تجريبي للمعاملة!'
+                : 'Test transaction notification sent!',
+          ),
+          backgroundColor: AppColors.success,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncRecentNow() async {
+    setState(() => _isSyncingRecent = true);
+    try {
+      final pendingCount = await _smsService.fetchAndProcessPendingBackgroundSms();
+      final recentCount = await _smsService.autoSyncRecentBankSms();
+      final total = pendingCount + recentCount;
+
+      if (mounted) {
+        if (total > 0) {
+          ref.invalidate(transactionsStreamProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('تم استيراد $total معاملة جديدة بنجاح!'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('لا توجد رسائل مصرفية جديدة غير مسجلة'),
+              backgroundColor: AppColors.info,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('خطأ في المزامنة: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncingRecent = false);
+      }
+    }
   }
 
   Future<void> _toggleEnabled(bool value) async {
@@ -54,6 +162,7 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
     }
     await _smsService.setEnabled(value);
     setState(() => _isEnabled = value);
+    await _checkServiceRunning();
   }
 
   Future<void> _addSenderDialog() async {
@@ -257,6 +366,57 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // ── Notification Permission Prompt (if missing) ───────────────
+              if (!_hasNotificationPermission) ...[
+                AppCard(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      ElevatedButton(
+                        onPressed: () async {
+                          await _smsService.requestNotificationPermission();
+                          await _checkNotificationPermission();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.error,
+                          foregroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('تفعيل الآن'),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              'إذن الإشعارات غير مفعل',
+                              style: AppTextStyles.labelLarge.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.error,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'لتصلك إشعارات المعاملات الفورية كرسائل واتساب عند إغلاق التطبيق، يرجى تفعيل الإذن',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                              textAlign: TextAlign.end,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const Icon(Icons.notifications_off_outlined, color: AppColors.error),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+
               // ── Master Toggle Card ─────────────────────────────────────────
               AppCard(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -307,6 +467,126 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
                   ],
                 ),
               ),
+              if (_isEnabled) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Switch.adaptive(
+                            value: _isBackgroundServiceEnabled,
+                            onChanged: _toggleBackgroundService,
+                            activeTrackColor: AppColors.success,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: (_isBackgroundServiceEnabled && _isServiceRunning)
+                                            ? AppColors.success.withValues(alpha: 0.15)
+                                            : AppColors.warning.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        (_isBackgroundServiceEnabled && _isServiceRunning)
+                                            ? 'نشط بالخلفية'
+                                            : 'متوقف',
+                                        style: AppTextStyles.labelSmall.copyWith(
+                                          color: (_isBackgroundServiceEnabled && _isServiceRunning)
+                                              ? AppColors.success
+                                              : AppColors.warning,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Text(
+                                      'المتابعة في الخلفية دائماً',
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'يراقب الرسائل المصرفية ويرصد النفقات حتى عند إغلاق التطبيق تماماً مع إشعار فوري',
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.notifications_active_rounded,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      const Divider(height: 1),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isSyncingRecent ? null : _syncRecentNow,
+                              icon: _isSyncingRecent
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.sync_rounded, size: 16),
+                              label: const Text('مزامنة الآن', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _testPushNotification(true),
+                              icon: const Icon(Icons.send_rounded, size: 16),
+                              label: const Text('إشعار مصروف 💸', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _testPushNotification(false),
+                              icon: const Icon(Icons.savings_outlined, size: 16),
+                              label: const Text('إشعار دخل 💰', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xl),
 
               // ── Senders Config Section ─────────────────────────────────────

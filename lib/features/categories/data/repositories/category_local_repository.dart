@@ -73,6 +73,9 @@ class CategoryLocalRepository implements ICategoryRepository {
   Future<void> delete(String id) async {
     final existing = _box.get(id);
     if (existing == null) return;
+    if (existing.isDefault) {
+      throw StateError('Cannot delete a default category');
+    }
     await _box.put(
       id,
       existing.copyWith(

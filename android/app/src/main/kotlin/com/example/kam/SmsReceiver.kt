@@ -11,24 +11,49 @@ import org.json.JSONObject
 class SmsReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "KamSmsReceiver"
-        const val PREFS_NAME = "kam_pending_sms"
-        const val KEY_PENDING_SMS = "pending_sms_list"
+        const val PREFS_NAME = "FlutterSharedPreferences"
+        const val KEY_PENDING_SMS = "kam_pending_background_sms"
+
+        val DEFAULT_BANK_SENDERS = listOf(
+            "cib", "nbe", "qnb", "banquemisr", "bm", "vodafonecash",
+            "instapay", "alrajhi", "snb", "alinma", "emiratesnbd",
+            "adcb", "fawry"
+        )
 
         fun getPendingSms(context: Context): List<Map<String, Any>> {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val jsonStr = prefs.getString(KEY_PENDING_SMS, null) ?: return emptyList()
             val list = mutableListOf<Map<String, Any>>()
             try {
-                val array = JSONArray(jsonStr)
-                for (i in 0 until array.length()) {
-                    val obj = array.getJSONObject(i)
-                    list.add(
-                        mapOf(
-                            "sender" to obj.optString("sender", ""),
-                            "body" to obj.optString("body", ""),
-                            "date" to obj.optLong("date", System.currentTimeMillis())
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val jsonStr = prefs.getString(KEY_PENDING_SMS, null)
+                if (!jsonStr.isNullOrEmpty()) {
+                    val array = JSONArray(jsonStr)
+                    for (i in 0 until array.length()) {
+                        val obj = array.getJSONObject(i)
+                        list.add(
+                            mapOf(
+                                "sender" to obj.optString("sender", ""),
+                                "body" to obj.optString("body", ""),
+                                "date" to obj.optLong("date", System.currentTimeMillis())
+                            )
                         )
-                    )
+                    }
+                }
+
+                // Also check fallback prefs if any
+                val legacyPrefs = context.getSharedPreferences("kam_pending_sms", Context.MODE_PRIVATE)
+                val legacyStr = legacyPrefs.getString("pending_sms_list", null)
+                if (!legacyStr.isNullOrEmpty()) {
+                    val array = JSONArray(legacyStr)
+                    for (i in 0 until array.length()) {
+                        val obj = array.getJSONObject(i)
+                        list.add(
+                            mapOf(
+                                "sender" to obj.optString("sender", ""),
+                                "body" to obj.optString("body", ""),
+                                "date" to obj.optLong("date", System.currentTimeMillis())
+                            )
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error parsing pending SMS", e)
@@ -37,15 +62,25 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         fun clearPendingSms(context: Context) {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            prefs.edit().remove(KEY_PENDING_SMS).apply()
+            try {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit().remove(KEY_PENDING_SMS).apply()
+                val legacyPrefs = context.getSharedPreferences("kam_pending_sms", Context.MODE_PRIVATE)
+                legacyPrefs.edit().remove("pending_sms_list").apply()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error clearing pending SMS", e)
+            }
         }
 
         fun savePendingSms(context: Context, sender: String, body: String, timestamp: Long) {
             try {
                 val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                val existingStr = prefs.getString(KEY_PENDING_SMS, "[]")
-                val array = JSONArray(existingStr)
+                val existingStr = prefs.getString(KEY_PENDING_SMS, "[]") ?: "[]"
+                val array = try {
+                    JSONArray(existingStr)
+                } catch (_: Exception) {
+                    JSONArray()
+                }
                 val obj = JSONObject().apply {
                     put("sender", sender)
                     put("body", body)
@@ -71,18 +106,71 @@ class SmsReceiver : BroadcastReceiver() {
 
             val bodyBuilder = StringBuilder()
             for (msg in messages) {
-                bodyBuilder.append(msg.displayMessageBody ?: "")
+                val part = msg.displayMessageBody
+                if (!part.isNullOrEmpty()) {
+                    bodyBuilder.append(part)
+                }
             }
             val body = bodyBuilder.toString()
 
-            // 1. If MainActivity is alive and attached, send it to Flutter in real-time
-            val delivered = MainActivity.onSmsReceived(sender, body, timestamp)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val smsEnabled = prefs.getBoolean("flutter.pref_sms_enabled", true)
+            if (!smsEnabled) return
 
-            // 2. If app is in background or killed (not delivered immediately),
-            // save to pending SharedPreferences so it's safely processed when app opens/resumes
-            // without needing risky Foreground Services that crash on Android 12+/14+
+            val lowerSender = sender.trim().lowercase()
+
+            // Resolve bank senders list
+            val sendersRaw = prefs.getString("flutter.pref_sms_senders_raw", null)
+            val sendersList = if (!sendersRaw.isNullOrEmpty()) {
+                try {
+                    val array = JSONArray(sendersRaw)
+                    (0 until array.length()).map { array.getString(it).trim().lowercase() }
+                } catch (_: Exception) {
+                    DEFAULT_BANK_SENDERS
+                }
+            } else {
+                DEFAULT_BANK_SENDERS
+            }
+
+            val isBankSender = sendersList.any { target ->
+                target.isNotEmpty() && lowerSender.contains(target)
+            }
+
+            if (!isBankSender) return
+
+            // 1. If MainActivity is alive and attached, send it to Flutter in real-time
+            var delivered = false
+            if (MainActivity.isForeground) {
+                delivered = MainActivity.onSmsReceived(sender, body, timestamp)
+            }
+
+            // 2. If app is in background or killed (not delivered in foreground),
+            // save to pending SharedPreferences and display rich notification immediately
             if (!delivered) {
                 savePendingSms(context, sender, body, timestamp)
+
+                try {
+                    val parsed = SmsQuickParser.quickParse(body, sender)
+                    val language = prefs.getString("flutter.pref_app_language", "ar") ?: "ar"
+                    val currency = prefs.getString("flutter.pref_app_currency", "EGP") ?: "EGP"
+                    val isAr = language.startsWith("ar", ignoreCase = true)
+                    val details = if (isAr) {
+                        "$sender • ${if (parsed.isExpense) "خصم / مدفوعات" else "إيداع / استلام"}"
+                    } else {
+                        "$sender • ${if (parsed.isExpense) "Expense / Debit" else "Income / Deposit"}"
+                    }
+
+                    NotificationHelper.showTransactionNotification(
+                        context = context,
+                        amount = parsed.amount,
+                        currency = currency,
+                        isExpense = parsed.isExpense,
+                        details = details,
+                        language = language
+                    )
+                } catch (ne: Exception) {
+                    Log.e(TAG, "Error displaying SMS notification", ne)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error in SmsReceiver onReceive", e)

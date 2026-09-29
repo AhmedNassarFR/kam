@@ -21,40 +21,49 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  late final AppLifecycleListener _lifecycleListener;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _onAppResume,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _checkAndSyncSms();
+      final smsService = getIt<SmsService>();
+      final granted = await smsService.requestPermissions();
+      if (granted) {
+        if (!smsService.isEnabled) {
+          await smsService.setEnabled(true);
+        }
+        if (smsService.isBackgroundServiceEnabled) {
+          await smsService.startBackgroundService();
+        }
+        await _syncPendingAndRecentSms();
+      }
     });
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycleListener.dispose();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _checkAndSyncSms();
-    }
+  void _onAppResume() {
+    _syncPendingAndRecentSms();
   }
 
-  Future<void> _checkAndSyncSms() async {
+  Future<void> _syncPendingAndRecentSms() async {
     final smsService = getIt<SmsService>();
-    final granted = await smsService.requestPermissions();
-    if (granted) {
-      if (!smsService.isEnabled) {
-        await smsService.setEnabled(true);
-      }
-      final imported = await smsService.processPendingBackgroundSms();
-      if (imported > 0 && mounted) {
-        ref.invalidate(transactionsStreamProvider);
-      }
+    if (!smsService.isEnabled) return;
+
+    final pendingCount = await smsService.processPendingBackgroundSms();
+    final recentCount = await smsService.autoSyncRecentBankSms();
+
+    if ((pendingCount > 0 || recentCount > 0) && mounted) {
+      ref.invalidate(transactionsStreamProvider);
     }
   }
 
