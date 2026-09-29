@@ -204,7 +204,7 @@ class SmsService {
   /// Imports a single parsed transaction into Hive local storage and queues for sync.
   Future<TransactionModel> importSingleTransaction(ParsedBankTransaction parsed) async {
     final txRepo = getIt<ITransactionRepository>();
-    final existing = await txRepo.getAll();
+    final existing = await txRepo.getRecent(limit: 50);
     final duplicate = existing.where((t) =>
         t.amount == parsed.amount &&
         t.kind == parsed.kind &&
@@ -285,7 +285,6 @@ class SmsService {
       updatedAt: now,
     );
 
-    final txRepo = getIt<ITransactionRepository>();
     await txRepo.create(tx);
 
     await SyncQueueHelper.queue(
