@@ -1,16 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/auth/presentation/screens/biometric_lock_screen.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../di/injection.dart';
 import '../router/app_router.dart';
+import '../services/biometric_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/spacing.dart';
 import '../theme/text_styles.dart';
 
-/// Bottom navigation shell that wraps the three main tabs.
-class AppShell extends StatelessWidget {
+/// Bottom navigation shell that wraps the three main tabs and enforces biometric app lock.
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  final BiometricService _biometricService = getIt<BiometricService>();
+  bool _isUnlocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _isUnlocked = !_biometricService.isBiometricEnabled;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_biometricService.isBiometricEnabled) {
+        setState(() => _isUnlocked = false);
+      }
+    }
+  }
 
   int _locationIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
@@ -21,6 +54,15 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // If biometric lock is enabled and session is locked, display lock screen
+    if (_biometricService.isBiometricEnabled && !_isUnlocked) {
+      return BiometricLockScreen(
+        onSuccess: () {
+          setState(() => _isUnlocked = true);
+        },
+      );
+    }
+
     final currentIndex = _locationIndex(context);
     final theme = Theme.of(context);
     final localizations = AppLocalizations.of(context)!;
@@ -47,7 +89,7 @@ class AppShell extends StatelessWidget {
     ];
 
     return Scaffold(
-      body: child,
+      body: widget.child,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
@@ -124,8 +166,7 @@ class _NavBarButton extends StatelessWidget {
                 color: isActive
                     ? AppColors.primary
                     : Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight:
-                    isActive ? FontWeight.w600 : FontWeight.w400,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
               ),
               child: Text(item.label),
             ),

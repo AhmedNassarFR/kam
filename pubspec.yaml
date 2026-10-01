@@ -36,8 +36,9 @@ dependencies:
   firebase_analytics: ^11.4.5
   firebase_crashlytics: ^4.3.5
 
-  # Google Sign-In
+  # Google Sign-In & Biometrics
   google_sign_in: ^6.2.2
+  local_auth: ^2.3.0
 
   # Networking / Connectivity
   connectivity_plus: ^6.1.4

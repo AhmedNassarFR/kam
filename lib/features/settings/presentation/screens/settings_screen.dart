@@ -16,6 +16,7 @@ import '../widgets/settings_pickers.dart';
 import '../../domain/services/backup_restore_service.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/sync/sync_queue_processor.dart';
+import '../../../../core/services/biometric_service.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -25,7 +26,61 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final BiometricService _biometricService = getIt<BiometricService>();
   bool _isSyncing = false;
+  late bool _isBiometricEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _isBiometricEnabled = _biometricService.isBiometricEnabled;
+  }
+
+  Future<void> _handleToggleBiometric(bool enable) async {
+    final supported = await _biometricService.isDeviceSupported();
+    if (!supported && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('الجهاز لا يدعم البصمة أو لم يتم إعداد رمز قفل للشاشة'),
+          backgroundColor: AppColors.warning,
+        ),
+      );
+      return;
+    }
+
+    final reason = enable
+        ? 'يرجى تأكيد هويتك بالبصمة أو رمز مرور الهاتف لتفعيل قفل التطبيق'
+        : 'يرجى تأكيد هويتك بالبصمة أو رمز مرور الهاتف لإلغاء قفل التطبيق';
+
+    final result = await _biometricService.authenticate(localizedReason: reason);
+    if (result == BiometricAuthResult.success) {
+      await _biometricService.setBiometricEnabled(enable);
+      if (mounted) {
+        setState(() => _isBiometricEnabled = enable);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              enable
+                  ? 'تم تفعيل قفل التطبيق بالبصمة ورمز الهاتف بنجاح'
+                  : 'تم إلغاء قفل التطبيق',
+            ),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } else if (result == BiometricAuthResult.lockedOut) {
+      // Handled by lockout sign-out
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('فشلت المصادقة. لم يتم تغيير إعداد القفل'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
 
   Future<void> _handleSync() async {
     setState(() => _isSyncing = true);
@@ -299,6 +354,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: 'رصد المصروفات واستيراد رسائل البنك',
                       icon: Icons.sms_outlined,
                       onTap: () => context.push(AppRoutes.smsSettings),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.fingerprint_rounded,
+                        color: _isBiometricEnabled
+                            ? AppColors.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      title: const Text('قفل التطبيق (بصمة / رمز الهاتف)'),
+                      subtitle: Text(
+                        _isBiometricEnabled
+                            ? 'مفعّل - يطلب البصمة أو رمز مرور الهاتف عند الفتح'
+                            : 'معطّل',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: Switch.adaptive(
+                        value: _isBiometricEnabled,
+                        activeTrackColor: AppColors.primary,
+                        onChanged: _handleToggleBiometric,
+                      ),
                     ),
                   ],
                 ),

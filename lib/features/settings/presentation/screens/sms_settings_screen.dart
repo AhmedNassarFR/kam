@@ -22,7 +22,7 @@ class SmsSettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SmsSettingsScreen> createState() => _SmsSettingsScreenState();
 }
 
-class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
+class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> with WidgetsBindingObserver {
   final SmsService _smsService = getIt<SmsService>();
 
   late bool _isEnabled;
@@ -35,21 +35,46 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
   bool _isImporting = false;
   List<ParsedBankTransaction> _scannedTransactions = [];
   bool _hasNotificationPermission = true;
+  bool _isNotificationListenerGranted = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _isEnabled = _smsService.isEnabled;
     _isBackgroundServiceEnabled = _smsService.isBackgroundServiceEnabled;
     _senders = List<String>.from(_smsService.selectedSenders);
     _checkServiceRunning();
     _checkNotificationPermission();
+    _checkNotificationListenerPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkNotificationPermission();
+      _checkNotificationListenerPermission();
+      _checkServiceRunning();
+    }
   }
 
   Future<void> _checkNotificationPermission() async {
     final granted = await _smsService.isNotificationPermissionGranted();
     if (mounted) {
       setState(() => _hasNotificationPermission = granted);
+    }
+  }
+
+  Future<void> _checkNotificationListenerPermission() async {
+    final granted = await _smsService.isNotificationListenerGranted();
+    if (mounted) {
+      setState(() => _isNotificationListenerGranted = granted);
     }
   }
 
@@ -101,6 +126,33 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
             currentLocale == 'ar'
                 ? 'تم إرسال إشعار تجريبي للمعاملة!'
                 : 'Test transaction notification sent!',
+          ),
+          backgroundColor: AppColors.success,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _testInstaPayNotification() async {
+    final currentLocale = Localizations.localeOf(context).languageCode;
+    await _smsService.showTransactionPushNotification(
+      amount: 150.00,
+      currency: 'EGP',
+      isExpense: false,
+      details: currentLocale == 'ar'
+          ? 'استلام نقود • heba.abdo80@instapay'
+          : 'InstaPay Received • heba.abdo80@instapay',
+      language: currentLocale,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            currentLocale == 'ar'
+                ? 'تم إرسال إشعار تجريبي لإنستاباي (استلام نقود 150.00 جم)!'
+                : 'InstaPay test notification sent (150.00 EGP Received)!',
           ),
           backgroundColor: AppColors.success,
           duration: const Duration(seconds: 2),
@@ -463,6 +515,126 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
                         Icons.sms_rounded,
                         color: _isEnabled ? AppColors.primary : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+
+              // ── InstaPay Live Notifications Card ──────────────────────────
+              AppCard(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                color: const Color(0xFF6B21A8).withValues(alpha: 0.05),
+                border: Border.all(
+                  color: _isNotificationListenerGranted
+                      ? const Color(0xFF6B21A8).withValues(alpha: 0.4)
+                      : AppColors.warning.withValues(alpha: 0.5),
+                  width: 1.2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isNotificationListenerGranted
+                                ? AppColors.success.withValues(alpha: 0.15)
+                                : AppColors.warning.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _isNotificationListenerGranted ? 'نشط ومفعّل' : 'بحاجة لإذن',
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: _isNotificationListenerGranted
+                                  ? AppColors.success
+                                  : AppColors.warning,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'إشعارات تطبيق إنستاباي (InstaPay)',
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF6B21A8),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'رصد فوري لعمليات (استلام نقود / إرسال نقود) فور ظهور إشعار إنستاباي',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                                textAlign: TextAlign.end,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF6B21A8).withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.bolt_rounded,
+                            color: Color(0xFF6B21A8),
+                            size: 26,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Divider(height: 1),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        if (!_isNotificationListenerGranted)
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                await _smsService.requestNotificationListenerPermission();
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF6B21A8),
+                                foregroundColor: Colors.white,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              icon: const Icon(Icons.security_update_good_rounded, size: 16),
+                              label: const Text('تفعيل إذن إنستاباي', style: TextStyle(fontSize: 12)),
+                            ),
+                          )
+                        else
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                await _smsService.requestNotificationListenerPermission();
+                              },
+                              icon: const Icon(Icons.settings_suggest_rounded, size: 16),
+                              label: const Text('إعدادات الإذن', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _testInstaPayNotification,
+                            icon: const Icon(Icons.notifications_active_outlined, size: 16),
+                            label: const Text('تجربة إشعار إنستاباي', style: TextStyle(fontSize: 12)),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

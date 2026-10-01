@@ -32,12 +32,24 @@ class SmsService {
 
   /// Default bank sender identifiers common across Egypt and Arab countries.
   static const List<String> defaultSenders = [
+    '19623',
+    '19888',
+    '16607',
+    '19700',
+    '19555',
+    '19988',
+    '19033',
+    '19322',
+    '19666',
     'CIB',
     'NBE',
     'QNB',
     'BanqueMisr',
     'BM',
     'VodafoneCash',
+    'OrangeCash',
+    'EtisalatCash',
+    'WEPay',
     'InstaPay',
     'AlRajhi',
     'SNB',
@@ -223,6 +235,25 @@ class SmsService {
     return status.isGranted;
   }
 
+  /// Checks whether Android Notification Listener access is granted for InstaPay tracking.
+  Future<bool> isNotificationListenerGranted() async {
+    try {
+      final granted = await _channel.invokeMethod<bool>('isNotificationListenerGranted');
+      return granted ?? false;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Opens Android Settings to let the user enable Notification Listener access for InstaPay.
+  Future<void> requestNotificationListenerPermission() async {
+    try {
+      await _channel.invokeMethod('requestNotificationListenerPermission');
+    } catch (e) {
+      debugPrint('Error opening notification listener settings: $e');
+    }
+  }
+
   /// Drains any SMS captured by the background broadcast receiver while the app was closed.
   Future<int> processPendingBackgroundSms() async {
     if (!isEnabled) return 0;
@@ -367,19 +398,79 @@ class SmsService {
     bool showNotification = true,
   }) async {
     final txRepo = getIt<ITransactionRepository>();
-    final recent = await txRepo.getRecent(limit: 60);
+    final recent = await txRepo.getRecent(limit: 100);
 
-    // Deduplication check: same amount, kind, and timestamp within 3 minutes
-    final isDuplicate = recent.any((existing) {
-      if (existing.isDeleted) return false;
-      if (existing.kind != parsed.kind) return false;
-      if ((existing.amount - parsed.amount).abs() > 0.001) return false;
-      final diff = existing.date.difference(parsed.date).inSeconds.abs();
-      return diff < 180;
-    });
+    // Comprehensive Deduplication check:
+    // 1. Same reference number (e.g. Ref# fd34fb36 or 712114659735)
+    // 2. Same amount, kind, and timestamp within 15 minutes (carrier/push delay)
+    // 3. InstaPay correlation: Push notification vs Bank Instant SMS on same day with same amount
+    // 4. Same amount, kind, same day, and same merchant/account
+    TransactionModel? duplicateMatch;
 
-    if (isDuplicate) {
-      debugPrint('Skipping duplicate transaction: ${parsed.displayTitle} ${parsed.amount}');
+    for (final existing in recent) {
+      if (existing.isDeleted) continue;
+      if (existing.kind != parsed.kind) continue;
+
+      // 1. Check Ref Number match
+      if (parsed.referenceNumber != null &&
+          parsed.referenceNumber!.isNotEmpty &&
+          existing.description?.contains(parsed.referenceNumber!) == true) {
+        duplicateMatch = existing;
+        break;
+      }
+
+      // Amount must match within 1 cent
+      if ((existing.amount - parsed.amount).abs() > 0.01) continue;
+
+      final diffSeconds = existing.date.difference(parsed.date).inSeconds.abs();
+      final isSameDay = existing.date.year == parsed.date.year &&
+          existing.date.month == parsed.date.month &&
+          existing.date.day == parsed.date.day;
+
+      // 2. Date match within 15 minutes
+      if (diffSeconds < 900) {
+        duplicateMatch = existing;
+        break;
+      }
+
+      // 3. InstaPay correlation: Both are InstaPay / Instant transfers on the same day
+      final existingIsInstaPay = existing.title.toLowerCase().contains('instapay') ||
+          (existing.description?.toLowerCase().contains('instapay') ?? false) ||
+          (existing.description?.contains('تحويل لحظي') ?? false) ||
+          (existing.description?.contains('ipn') ?? false);
+
+      final parsedIsInstaPay = parsed.categoryType == SmsCategoryType.instaPayReceived ||
+          parsed.categoryType == SmsCategoryType.instaPaySent ||
+          parsed.rawSender.toLowerCase().contains('instapay') ||
+          parsed.rawBody.toLowerCase().contains('تحويل لحظي') ||
+          parsed.rawBody.toLowerCase().contains('ipn');
+
+      if (isSameDay && existingIsInstaPay && parsedIsInstaPay && diffSeconds < 14400) {
+        duplicateMatch = existing;
+        break;
+      }
+
+      // 4. Check same day and merchant/account
+      if (isSameDay) {
+        if (parsed.merchant != null &&
+            parsed.merchant!.length > 3 &&
+            existing.description?.toLowerCase().contains(parsed.merchant!.toLowerCase()) == true) {
+          duplicateMatch = existing;
+          break;
+        }
+        if (parsed.cardOrAccount != null &&
+            parsed.cardOrAccount!.length > 3 &&
+            existing.description?.contains(parsed.cardOrAccount!) == true) {
+          duplicateMatch = existing;
+          break;
+        }
+      }
+    }
+
+    if (duplicateMatch != null) {
+      debugPrint('Skipping duplicate transaction: ${parsed.displayTitle} ${parsed.amount} (already recorded, ID: ${duplicateMatch.id})');
+      // Enrich existing transaction with bank reference, account, or balance if missing
+      await _enrichExistingTransaction(txRepo, duplicateMatch, parsed);
       return null;
     }
 
@@ -492,5 +583,56 @@ class SmsService {
       }
     }
     return count;
+  }
+
+  /// Enriches an already existing transaction if new details (reference number, account, balance)
+  /// are found in a subsequent bank SMS or push notification for the same transaction.
+  Future<void> _enrichExistingTransaction(
+    ITransactionRepository txRepo,
+    TransactionModel existing,
+    ParsedBankTransaction parsed,
+  ) async {
+    try {
+      var updatedDesc = existing.description ?? '';
+      var changed = false;
+
+      if (parsed.referenceNumber != null &&
+          parsed.referenceNumber!.isNotEmpty &&
+          !updatedDesc.contains(parsed.referenceNumber!)) {
+        updatedDesc += '\nرقم المرجع: ${parsed.referenceNumber}';
+        changed = true;
+      }
+
+      if (parsed.cardOrAccount != null &&
+          parsed.cardOrAccount!.isNotEmpty &&
+          !updatedDesc.contains(parsed.cardOrAccount!)) {
+        updatedDesc += '\nالبطاقة / الحساب: ${parsed.cardOrAccount}';
+        changed = true;
+      }
+
+      if (parsed.availableBalance != null &&
+          parsed.availableBalance!.isNotEmpty &&
+          !updatedDesc.contains('الرصيد المتاح')) {
+        updatedDesc += '\nالرصيد المتاح: ${parsed.availableBalance}';
+        changed = true;
+      }
+
+      if (changed) {
+        final updated = existing.copyWith(
+          description: updatedDesc,
+          updatedAt: DateTime.now(),
+        );
+        await txRepo.update(updated);
+        await SyncQueueHelper.queue(
+          operation: SyncOperation.update,
+          collection: AppConstants.transactionsCollection,
+          documentId: updated.id,
+          payload: updated.toJson(),
+        );
+        debugPrint('Successfully enriched transaction ID: ${existing.id} with new bank metadata.');
+      }
+    } catch (e) {
+      debugPrint('Error enriching duplicate transaction: $e');
+    }
   }
 }

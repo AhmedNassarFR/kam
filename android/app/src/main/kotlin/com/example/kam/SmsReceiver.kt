@@ -15,9 +15,9 @@ class SmsReceiver : BroadcastReceiver() {
         const val KEY_PENDING_SMS = "kam_pending_background_sms"
 
         val DEFAULT_BANK_SENDERS = listOf(
-            "cib", "nbe", "qnb", "banquemisr", "bm", "vodafonecash",
-            "instapay", "alrajhi", "snb", "alinma", "emiratesnbd",
-            "adcb", "fawry"
+            "19623", "19888", "16607", "19700", "19555", "19988", "19033", "19322", "19666",
+            "cib", "nbe", "qnb", "banquemisr", "bm", "vodafonecash", "orangecash", "etisalatcash",
+            "wepay", "instapay", "alrajhi", "snb", "alinma", "emiratesnbd", "adcb", "fawry"
         )
 
         fun getPendingSms(context: Context): List<Map<String, Any>> {
@@ -132,8 +132,22 @@ class SmsReceiver : BroadcastReceiver() {
                 DEFAULT_BANK_SENDERS
             }
 
-            val isBankSender = sendersList.any { target ->
-                target.isNotEmpty() && lowerSender.contains(target)
+            val lowerBody = body.lowercase()
+            val hasStrongBankKeywords = lowerBody.contains("تم خصم") ||
+                    lowerBody.contains("تم إضافة") ||
+                    lowerBody.contains("تم اضافة") ||
+                    lowerBody.contains("تحويل لحظي") ||
+                    lowerBody.contains("بطاقة الخصم") ||
+                    lowerBody.contains("الرصيد المتاح") ||
+                    lowerBody.contains("رقم مرجعي") ||
+                    lowerBody.contains("debit card") ||
+                    lowerBody.contains("credit card") ||
+                    lowerBody.contains("ipn transfer") ||
+                    lowerBody.contains("instapay") ||
+                    lowerBody.contains("@instapay")
+
+            val isBankSender = hasStrongBankKeywords || sendersList.any { target ->
+                target.isNotEmpty() && (lowerSender.contains(target) || target.contains(lowerSender))
             }
 
             if (!isBankSender) return
