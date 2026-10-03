@@ -80,8 +80,11 @@ class SmsService {
 
   Future<void> setBackgroundServiceEnabled(bool enabled) async {
     await _prefs.setBool(_kBackgroundServiceEnabled, enabled);
+    if (enabled && !isEnabled) {
+      await _prefs.setBool(_kSmsEnabled, true);
+    }
     await syncSettingsToNative();
-    if (enabled && isEnabled) {
+    if (enabled) {
       await startBackgroundService();
     } else {
       await stopBackgroundService();
@@ -273,15 +276,16 @@ class SmsService {
           final date = DateTime.fromMillisecondsSinceEpoch(dateMs);
 
           final lowerSender = sender.toLowerCase();
-          final isBank = selectedSenders.any((s) => lowerSender.contains(s.toLowerCase()));
-          if (isBank) {
-            final parsed = SmsTransactionParser.parse(sender, body, date);
-            if (parsed != null) {
-              // Already notified via native receiver when captured in background
-              final tx = await importSingleTransaction(parsed, showNotification: false);
-              if (tx != null) {
-                importedCount++;
-              }
+          final isBank = selectedSenders.any((s) =>
+              lowerSender.contains(s.toLowerCase()) ||
+              s.toLowerCase().contains(lowerSender));
+
+          final parsed = SmsTransactionParser.parse(sender, body, date);
+          if (parsed != null && (isBank || parsed.amount > 0)) {
+            // Already notified via native receiver when captured in background
+            final tx = await importSingleTransaction(parsed, showNotification: false);
+            if (tx != null) {
+              importedCount++;
             }
           }
         }
@@ -304,12 +308,13 @@ class SmsService {
       if (!hasPermission) return 0;
 
       final lastSync = _prefs.getInt(_kLastSmsSyncTimestamp) ?? 0;
+      final safetyTimestamp = lastSync > 300000 ? lastSync - 300000 : 0;
       final now = DateTime.now().millisecondsSinceEpoch;
 
       final rawList = await _channel.invokeMethod<List<dynamic>>('readBankSms', {
         'senders': selectedSenders,
         'limit': 50,
-        'sinceTimestamp': lastSync,
+        'sinceTimestamp': safetyTimestamp,
       });
 
       await _prefs.setInt(_kLastSmsSyncTimestamp, now);

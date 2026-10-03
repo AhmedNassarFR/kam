@@ -81,6 +81,18 @@ class SmsReceiver : BroadcastReceiver() {
                 } catch (_: Exception) {
                     JSONArray()
                 }
+
+                // Prevent immediate duplicate entries in pending queue within 15 seconds
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    if (obj.optString("sender") == sender &&
+                        obj.optString("body") == body &&
+                        Math.abs(obj.optLong("date") - timestamp) < 15000
+                    ) {
+                        return
+                    }
+                }
+
                 val obj = JSONObject().apply {
                     put("sender", sender)
                     put("body", body)
@@ -90,6 +102,84 @@ class SmsReceiver : BroadcastReceiver() {
                 prefs.edit().putString(KEY_PENDING_SMS, array.toString()).apply()
             } catch (e: Exception) {
                 Log.e(TAG, "Error saving pending SMS", e)
+            }
+        }
+
+        fun processIncomingMessage(context: Context, sender: String, body: String, timestamp: Long) {
+            try {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val smsEnabled = prefs.getBoolean("flutter.pref_sms_enabled", true)
+                if (!smsEnabled) return
+
+                val lowerSender = sender.trim().lowercase()
+                val sendersRaw = prefs.getString("flutter.pref_sms_senders_raw", null)
+                val sendersList = if (!sendersRaw.isNullOrEmpty()) {
+                    try {
+                        val array = JSONArray(sendersRaw)
+                        (0 until array.length()).map { array.getString(it).trim().lowercase() }
+                    } catch (_: Exception) {
+                        DEFAULT_BANK_SENDERS
+                    }
+                } else {
+                    DEFAULT_BANK_SENDERS
+                }
+
+                val lowerBody = body.lowercase()
+                val hasStrongBankKeywords = lowerBody.contains("تم خصم") ||
+                        lowerBody.contains("تم إضافة") ||
+                        lowerBody.contains("تم اضافة") ||
+                        lowerBody.contains("تحويل لحظي") ||
+                        lowerBody.contains("بطاقة الخصم") ||
+                        lowerBody.contains("الرصيد المتاح") ||
+                        lowerBody.contains("رقم مرجعي") ||
+                        lowerBody.contains("debit card") ||
+                        lowerBody.contains("credit card") ||
+                        lowerBody.contains("ipn transfer") ||
+                        lowerBody.contains("instapay") ||
+                        lowerBody.contains("@instapay")
+
+                val isBankSender = hasStrongBankKeywords || sendersList.any { target ->
+                    target.isNotEmpty() && (lowerSender.contains(target) || target.contains(lowerSender))
+                }
+
+                if (!isBankSender) return
+
+                // 1. If MainActivity is alive and attached, send it to Flutter in real-time
+                var delivered = false
+                if (MainActivity.isForeground) {
+                    delivered = MainActivity.onSmsReceived(sender, body, timestamp)
+                }
+
+                // 2. If app is in background or killed (not delivered in foreground),
+                // save to pending SharedPreferences and display rich notification immediately
+                if (!delivered) {
+                    savePendingSms(context, sender, body, timestamp)
+
+                    try {
+                        val parsed = SmsQuickParser.quickParse(body, sender)
+                        val language = prefs.getString("flutter.pref_app_language", "ar") ?: "ar"
+                        val currency = prefs.getString("flutter.pref_app_currency", "EGP") ?: "EGP"
+                        val isAr = language.startsWith("ar", ignoreCase = true)
+                        val details = if (isAr) {
+                            "$sender • ${if (parsed.isExpense) "خصم / مدفوعات" else "إيداع / استلام"}"
+                        } else {
+                            "$sender • ${if (parsed.isExpense) "Expense / Debit" else "Income / Deposit"}"
+                        }
+
+                        NotificationHelper.showTransactionNotification(
+                            context = context,
+                            amount = parsed.amount,
+                            currency = currency,
+                            isExpense = parsed.isExpense,
+                            details = details,
+                            language = language
+                        )
+                    } catch (ne: Exception) {
+                        Log.e(TAG, "Error displaying SMS notification", ne)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error in processIncomingMessage", e)
             }
         }
     }
@@ -113,79 +203,7 @@ class SmsReceiver : BroadcastReceiver() {
             }
             val body = bodyBuilder.toString()
 
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val smsEnabled = prefs.getBoolean("flutter.pref_sms_enabled", true)
-            if (!smsEnabled) return
-
-            val lowerSender = sender.trim().lowercase()
-
-            // Resolve bank senders list
-            val sendersRaw = prefs.getString("flutter.pref_sms_senders_raw", null)
-            val sendersList = if (!sendersRaw.isNullOrEmpty()) {
-                try {
-                    val array = JSONArray(sendersRaw)
-                    (0 until array.length()).map { array.getString(it).trim().lowercase() }
-                } catch (_: Exception) {
-                    DEFAULT_BANK_SENDERS
-                }
-            } else {
-                DEFAULT_BANK_SENDERS
-            }
-
-            val lowerBody = body.lowercase()
-            val hasStrongBankKeywords = lowerBody.contains("تم خصم") ||
-                    lowerBody.contains("تم إضافة") ||
-                    lowerBody.contains("تم اضافة") ||
-                    lowerBody.contains("تحويل لحظي") ||
-                    lowerBody.contains("بطاقة الخصم") ||
-                    lowerBody.contains("الرصيد المتاح") ||
-                    lowerBody.contains("رقم مرجعي") ||
-                    lowerBody.contains("debit card") ||
-                    lowerBody.contains("credit card") ||
-                    lowerBody.contains("ipn transfer") ||
-                    lowerBody.contains("instapay") ||
-                    lowerBody.contains("@instapay")
-
-            val isBankSender = hasStrongBankKeywords || sendersList.any { target ->
-                target.isNotEmpty() && (lowerSender.contains(target) || target.contains(lowerSender))
-            }
-
-            if (!isBankSender) return
-
-            // 1. If MainActivity is alive and attached, send it to Flutter in real-time
-            var delivered = false
-            if (MainActivity.isForeground) {
-                delivered = MainActivity.onSmsReceived(sender, body, timestamp)
-            }
-
-            // 2. If app is in background or killed (not delivered in foreground),
-            // save to pending SharedPreferences and display rich notification immediately
-            if (!delivered) {
-                savePendingSms(context, sender, body, timestamp)
-
-                try {
-                    val parsed = SmsQuickParser.quickParse(body, sender)
-                    val language = prefs.getString("flutter.pref_app_language", "ar") ?: "ar"
-                    val currency = prefs.getString("flutter.pref_app_currency", "EGP") ?: "EGP"
-                    val isAr = language.startsWith("ar", ignoreCase = true)
-                    val details = if (isAr) {
-                        "$sender • ${if (parsed.isExpense) "خصم / مدفوعات" else "إيداع / استلام"}"
-                    } else {
-                        "$sender • ${if (parsed.isExpense) "Expense / Debit" else "Income / Deposit"}"
-                    }
-
-                    NotificationHelper.showTransactionNotification(
-                        context = context,
-                        amount = parsed.amount,
-                        currency = currency,
-                        isExpense = parsed.isExpense,
-                        details = details,
-                        language = language
-                    )
-                } catch (ne: Exception) {
-                    Log.e(TAG, "Error displaying SMS notification", ne)
-                }
-            }
+            processIncomingMessage(context, sender, body, timestamp)
         } catch (e: Exception) {
             Log.e(TAG, "Error in SmsReceiver onReceive", e)
         }

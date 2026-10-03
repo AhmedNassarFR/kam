@@ -87,7 +87,13 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> with Widg
 
   Future<void> _toggleBackgroundService(bool value) async {
     await _smsService.setBackgroundServiceEnabled(value);
-    setState(() => _isBackgroundServiceEnabled = value);
+    if (mounted) {
+      setState(() {
+        _isBackgroundServiceEnabled = value;
+        if (value) _isEnabled = true;
+      });
+    }
+    await Future.delayed(const Duration(milliseconds: 400));
     await _checkServiceRunning();
   }
 

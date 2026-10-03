@@ -115,7 +115,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
                 "isBackgroundServiceRunning" -> {
-                    result.success(KamBackgroundService.isRunning)
+                    result.success(KamBackgroundService.isServiceRunning(this))
                 }
                 "showTransactionNotification" -> {
                     try {
