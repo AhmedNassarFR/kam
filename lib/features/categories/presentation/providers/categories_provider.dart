@@ -7,13 +7,13 @@ import '../../domain/repositories/i_category_repository.dart';
 /// Stream provider for expense categories, sorted by sortOrder.
 final expenseCategoriesProvider =
     StreamProvider.autoDispose<List<CategoryModel>>((ref) {
-  final repository = getIt<ICategoryRepository>();
-  return repository.watchByKind(CategoryKind.expense);
-});
+      final repository = getIt<ICategoryRepository>();
+      return repository.watchByKind(CategoryKind.expense);
+    });
 
 /// Stream provider for income categories, sorted by sortOrder.
 final incomeCategoriesProvider =
     StreamProvider.autoDispose<List<CategoryModel>>((ref) {
-  final repository = getIt<ICategoryRepository>();
-  return repository.watchByKind(CategoryKind.income);
-});
+      final repository = getIt<ICategoryRepository>();
+      return repository.watchByKind(CategoryKind.income);
+    });

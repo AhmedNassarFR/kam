@@ -1,161 +1,144 @@
 import 'package:flutter/material.dart';
-import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/theme/text_styles.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
-/// Renders the primary balance display and the income/expense sub-cards.
+/// The balance, with this month's income and spending underneath.
 class BalanceSummaryCard extends StatelessWidget {
   const BalanceSummaryCard({
     super.key,
     required this.totalBalance,
     required this.totalIncome,
     required this.totalExpense,
+    required this.currency,
   });
 
   final double totalBalance;
   final double totalIncome;
   final double totalExpense;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
-    return Column(
+    final l10n = AppLocalizations.of(context)!;
+    final p = context.kam;
+
+    return AppCard(
+      strong: true,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.totalBalance,
+            style: AppTextStyles.labelLarge.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                CurrencyFormatter.format(totalBalance, currencyCode: currency),
+                textDirection: TextDirection.ltr,
+                style: AppTextStyles.balanceAmount.copyWith(
+                  color: p.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Row(
+            children: [
+              Expanded(
+                child: _MonthFigure(
+                  label: l10n.income,
+                  amount: totalIncome,
+                  currency: currency,
+                  icon: Icons.south_west_rounded,
+                  color: p.income,
+                  background: p.incomeSoft,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: _MonthFigure(
+                  label: l10n.expenses,
+                  amount: totalExpense,
+                  currency: currency,
+                  icon: Icons.north_east_rounded,
+                  color: p.expense,
+                  background: p.expenseSoft,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthFigure extends StatelessWidget {
+  const _MonthFigure({
+    required this.label,
+    required this.amount,
+    required this.currency,
+    required this.icon,
+    required this.color,
+    required this.background,
+  });
+
+  final String label;
+  final double amount;
+  final String currency;
+  final IconData icon;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kam;
+    return Row(
       children: [
-        // ── Main Balance Center ─────────────────────────────────────────────
-        Text(
-          localizations.totalBalance,
-          style: AppTextStyles.titleMedium.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-          ),
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+          child: Icon(icon, size: 17, color: color),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          CurrencyFormatter.format(totalBalance),
-          style: AppTextStyles.balanceAmount.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-            fontSize: 38,
-          ),
-          textDirection: TextDirection.ltr,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-
-        // ── Income / Expense Row ────────────────────────────────────────────
-        Row(
-          children: [
-            // ── Income Card ─────────────────────────────────────────────────
-            Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.lg,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: const BoxDecoration(
-                        color: AppColors.incomeAlpha15,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_downward_rounded,
-                        color: AppColors.income,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            localizations.income,
-                            style: AppTextStyles.labelMedium.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              CurrencyFormatter.formatSigned(totalIncome),
-                              style: AppTextStyles.titleMedium.copyWith(
-                                color: AppColors.income,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              textDirection: TextDirection.ltr,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelMedium.copyWith(
+                  color: p.textSecondary,
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-
-            // ── Expense Card ────────────────────────────────────────────────
-            Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.lg,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: const BoxDecoration(
-                        color: AppColors.expenseAlpha15,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_upward_rounded,
-                        color: AppColors.expense,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            localizations.expenses,
-                            style: AppTextStyles.labelMedium.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              CurrencyFormatter.formatSigned(-totalExpense),
-                              style: AppTextStyles.titleMedium.copyWith(
-                                color: AppColors.expense,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              textDirection: TextDirection.ltr,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  CurrencyFormatter.format(
+                    amount,
+                    currencyCode: currency,
+                    compact: amount >= 1000000,
+                  ),
+                  textDirection: TextDirection.ltr,
+                  style: AppTextStyles.amount.copyWith(color: p.textPrimary),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

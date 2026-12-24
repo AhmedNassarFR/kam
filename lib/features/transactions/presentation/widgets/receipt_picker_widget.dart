@@ -1,13 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../core/theme/text_styles.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/radius.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/theme/text_styles.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_sheet.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 
-/// Renders a receipt picker with options for Camera or Gallery.
-/// Displays a thumbnail preview once selected.
+/// Attaches a receipt photo from the camera or the gallery.
 class ReceiptPickerWidget extends StatefulWidget {
   const ReceiptPickerWidget({
     super.key,
@@ -23,162 +25,128 @@ class ReceiptPickerWidget extends StatefulWidget {
 }
 
 class _ReceiptPickerWidgetState extends State<ReceiptPickerWidget> {
-  String? _imagePath;
   final ImagePicker _picker = ImagePicker();
+  late String? _imagePath = widget.initialImagePath;
 
   @override
-  void initState() {
-    super.initState();
-    _imagePath = widget.initialImagePath;
+  void didUpdateWidget(ReceiptPickerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The form fills this in once the edited transaction has loaded.
+    if (widget.initialImagePath != oldWidget.initialImagePath) {
+      _imagePath = widget.initialImagePath;
+    }
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _pick(ImageSource source) async {
     try {
-      final XFile? file = await _picker.pickImage(
+      final file = await _picker.pickImage(
         source: source,
         maxWidth: 1000,
         maxHeight: 1000,
         imageQuality: 85,
       );
-      if (file != null) {
-        setState(() => _imagePath = file.path);
-        widget.onChanged(file.path);
-      }
+      if (file == null || !mounted) return;
+      setState(() => _imagePath = file.path);
+      widget.onChanged(file.path);
     } catch (e) {
       debugPrint('Error picking image: $e');
     }
   }
 
-  void _clearImage() {
+  void _clear() {
     setState(() => _imagePath = null);
     widget.onChanged(null);
   }
 
-  void _showSourceSelection() {
-    final localizations = AppLocalizations.of(context)!;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: AppRadius.bottomSheet,
-        ),
-        child: SafeArea(
+  Future<void> _chooseSource() async {
+    final l10n = AppLocalizations.of(context)!;
+    final source = await showAppSheet<ImageSource>(
+      context,
+      builder: (context) => AppSheet(
+        title: l10n.addReceiptTitle,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                localizations.addReceiptTitle,
-                style: AppTextStyles.titleMedium.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
               ListTile(
-                trailing: const Icon(Icons.camera_alt_rounded),
-                title: Text(localizations.camera, textAlign: TextAlign.right),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickImage(ImageSource.camera);
-                },
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(l10n.camera),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
               ListTile(
-                trailing: const Icon(Icons.photo_library_rounded),
-                title: Text(localizations.gallery, textAlign: TextAlign.right),
-                onTap: () {
-                  Navigator.pop(context);
-                  _pickImage(ImageSource.gallery);
-                },
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(l10n.gallery),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
             ],
           ),
         ),
       ),
     );
+    if (source != null) await _pick(source);
   }
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context)!;
+    final p = context.kam;
+    final path = _imagePath;
 
-    if (_imagePath != null) {
-      final file = File(_imagePath!);
-      final exists = file.existsSync();
-
-      return Container(
-        height: 120,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: AppRadius.card,
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.card,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              exists
-                  ? Image.file(
-                      file,
-                      fit: BoxFit.cover,
-                    )
-                  : const Center(
-                      child: Icon(Icons.receipt_long, size: 40),
-                    ),
-              Positioned(
-                top: AppSpacing.sm,
-                right: AppSpacing.sm,
-                child: CircleAvatar(
-                  backgroundColor: Colors.black.withValues(alpha: 0.6),
-                  radius: 16,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.close, color: Colors.white, size: 16),
-                    onPressed: _clearImage,
-                  ),
+    if (path == null) {
+      return AppCard(
+        onTap: _chooseSource,
+        child: Row(
+          children: [
+            Icon(Icons.add_a_photo_outlined, color: p.textSecondary),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                l10n.addReceiptHint,
+                style: AppTextStyles.titleMedium.copyWith(
+                  color: p.textSecondary,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
 
-    return InkWell(
-      onTap: _showSourceSelection,
+    return ClipRRect(
       borderRadius: AppRadius.card,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.xl,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: AppRadius.card,
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            style: BorderStyle.solid,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: SizedBox(
+        height: 140,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Icon(
-              Icons.add_a_photo_rounded,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            Image.file(
+              File(path),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => ColoredBox(
+                color: p.surface2,
+                child: Icon(Icons.receipt_long_rounded, color: p.textMuted),
+              ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              localizations.addReceiptHint,
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
+            PositionedDirectional(
+              top: AppSpacing.sm,
+              end: AppSpacing.sm,
+              child: Material(
+                color: const Color(0x99000000),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _clear,
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],

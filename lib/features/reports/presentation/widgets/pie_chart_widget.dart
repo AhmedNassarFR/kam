@@ -65,7 +65,6 @@ class PieChartWidget extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── Category Inclusion Filter Bar (Choose which categories to show) ──
         if (allCategories.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -76,7 +75,9 @@ class PieChartWidget extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isArabic ? 'تحديد فئات التقرير:' : 'Select Report Categories:',
+                      isArabic
+                          ? 'تحديد فئات التقرير:'
+                          : 'Select Report Categories:',
                       style: AppTextStyles.labelSmall.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
@@ -97,7 +98,7 @@ class PieChartWidget extends ConsumerWidget {
                             child: Text(
                               isArabic ? 'تحديد الكل' : 'Select All',
                               style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.primary,
+                                color: context.kam.accent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
                               ),
@@ -108,8 +109,7 @@ class PieChartWidget extends ConsumerWidget {
                         Text(
                           '|',
                           style: TextStyle(
-                            color:
-                                Theme.of(context).colorScheme.outlineVariant,
+                            color: Theme.of(context).colorScheme.outlineVariant,
                             fontSize: 11,
                           ),
                         ),
@@ -127,9 +127,9 @@ class PieChartWidget extends ConsumerWidget {
                             child: Text(
                               isArabic ? 'إلغاء التحديد' : 'Deselect All',
                               style: AppTextStyles.labelSmall.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
                               ),
@@ -145,11 +145,13 @@ class PieChartWidget extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: allCategories.values.map((cat) {
-                      final isChosen = filter.visibleCategoryIds == null ||
+                      final isChosen =
+                          filter.visibleCategoryIds == null ||
                           filter.visibleCategoryIds!.contains(cat.categoryId);
                       final color = Color(cat.color);
-                      final iconData =
-                          IconResolver.fromCodePointString(cat.icon);
+                      final iconData = IconResolver.fromCodePointString(
+                        cat.icon,
+                      );
 
                       return Padding(
                         padding: const EdgeInsets.only(left: AppSpacing.xs),
@@ -166,9 +168,9 @@ class PieChartWidget extends ConsumerWidget {
                                   : FontWeight.normal,
                               color: isChosen
                                   ? color
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           selected: isChosen,
@@ -195,16 +197,17 @@ class PieChartWidget extends ConsumerWidget {
             ),
           ),
 
-        // ── Donut Chart ───────────────────────────────────────────────────
         SizedBox(
           height: 180,
           child: Stack(
             children: [
-              PieChart(
-                PieChartData(
-                  sectionsSpace: 3,
-                  centerSpaceRadius: 54,
-                  sections: sections,
+              RepaintBoundary(
+                child: PieChart(
+                  PieChartData(
+                    sectionsSpace: 3,
+                    centerSpaceRadius: 54,
+                    sections: sections,
+                  ),
                 ),
               ),
               Center(
@@ -245,7 +248,11 @@ class PieChartWidget extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Row(
               children: [
-                Icon(Icons.filter_alt_rounded, size: 14, color: AppColors.primary),
+                Icon(
+                  Icons.filter_alt_rounded,
+                  size: 14,
+                  color: context.kam.accent,
+                ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
@@ -253,16 +260,21 @@ class PieChartWidget extends ConsumerWidget {
                         ? 'تم تصفية المعاملات حسب هذه الفئة'
                         : 'Transactions filtered by this category',
                     style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.primary,
+                      color: context.kam.accent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 InkWell(
-                  onTap: () => ref.read(reportsFilterProvider.notifier).setCategory(null),
-                  borderRadius: AppRadius.categoryBadge,
+                  onTap: () => ref
+                      .read(reportsFilterProvider.notifier)
+                      .setCategory(null),
+                  borderRadius: AppRadius.smAll,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     child: Text(
                       isArabic ? 'إلغاء التصفية' : 'Clear',
                       style: AppTextStyles.labelSmall.copyWith(
@@ -276,7 +288,6 @@ class PieChartWidget extends ConsumerWidget {
             ),
           ),
 
-        // ── Informational Category List ────────────────────────────────────
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -286,7 +297,9 @@ class PieChartWidget extends ConsumerWidget {
             final summary = breakdown.values.elementAt(index);
             final color = Color(summary.color);
             final iconData = IconResolver.fromCodePointString(summary.icon);
-            final percentage = totalExpense > 0 ? (summary.amount / totalExpense) * 100 : 0.0;
+            final percentage = totalExpense > 0
+                ? (summary.amount / totalExpense) * 100
+                : 0.0;
             final isSelected = filter.selectedCategoryId == summary.categoryId;
             final isAggregatedOther = summary.categoryId == 'other_aggregated';
 
@@ -297,9 +310,13 @@ class PieChartWidget extends ConsumerWidget {
                     ? null
                     : () {
                         if (isSelected) {
-                          ref.read(reportsFilterProvider.notifier).setCategory(null);
+                          ref
+                              .read(reportsFilterProvider.notifier)
+                              .setCategory(null);
                         } else {
-                          ref.read(reportsFilterProvider.notifier).setCategory(summary.categoryId);
+                          ref
+                              .read(reportsFilterProvider.notifier)
+                              .setCategory(summary.categoryId);
                         }
                       },
                 borderRadius: AppRadius.card,
@@ -314,7 +331,11 @@ class PieChartWidget extends ConsumerWidget {
                         : Theme.of(context).colorScheme.surfaceContainerLowest,
                     borderRadius: AppRadius.card,
                     border: Border.all(
-                      color: isSelected ? color : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+                      color: isSelected
+                          ? color
+                          : Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant.withValues(alpha: 0.4),
                       width: isSelected ? 1.5 : 1,
                     ),
                   ),
@@ -341,7 +362,9 @@ class PieChartWidget extends ConsumerWidget {
                                   child: Text(
                                     summary.name,
                                     style: AppTextStyles.bodySmall.copyWith(
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      fontWeight: isSelected
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -349,7 +372,11 @@ class PieChartWidget extends ConsumerWidget {
                                 ),
                                 if (isSelected) ...[
                                   const SizedBox(width: AppSpacing.xs),
-                                  Icon(Icons.check_circle_rounded, size: 13, color: color),
+                                  Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 13,
+                                    color: color,
+                                  ),
                                 ],
                               ],
                             ),
@@ -357,10 +384,13 @@ class PieChartWidget extends ConsumerWidget {
 
                           // Percentage
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.12),
-                              borderRadius: AppRadius.categoryBadge,
+                              borderRadius: AppRadius.smAll,
                             ),
                             child: Text(
                               '${percentage.toStringAsFixed(1)}%',
@@ -391,7 +421,9 @@ class PieChartWidget extends ConsumerWidget {
                         child: LinearProgressIndicator(
                           value: (percentage / 100).clamp(0.0, 1.0),
                           minHeight: 4,
-                          backgroundColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.outlineVariant.withValues(alpha: 0.3),
                           valueColor: AlwaysStoppedAnimation<Color>(color),
                         ),
                       ),

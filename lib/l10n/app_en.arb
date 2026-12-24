@@ -58,7 +58,6 @@
   "errorNoInternet": "No internet connection",
   "successSaved": "Saved successfully",
   "successDeleted": "Deleted",
-
   "settingsPreferences": "Preferences & Appearance",
   "day": "Day",
   "settingsDataSync": "Data & Backup",
@@ -92,11 +91,10 @@
   "exportPdfDesc": "Formatted financial PDF report ready for sharing",
   "exportExcelDesc": "Excel spreadsheet for accounting software",
   "exportCsvDesc": "Plain text CSV file compatible with all systems",
-
   "recentTransactions": "Recent Transactions",
   "all": "All",
   "welcome": "Welcome",
-  "welcomeBack": "Welcome Back \ud83d\udc4b",
+  "welcomeBack": "Welcome Back 👋",
   "valuedGuest": "Valued Guest",
   "newExpense": "New Expense",
   "newIncome": "New Income",
@@ -124,7 +122,7 @@
   "deleteCategoryConfirm": "Are you sure you want to delete category \"{name}\"? This might affect associated transactions.",
   "cannotDeleteDefault": "Default categories cannot be deleted",
   "more": "More...",
-  "customDateRange": "Custom \ud83d\udcc5",
+  "customDateRange": "Custom 📅",
   "yearly": "Yearly",
   "monthly": "Monthly",
   "weekly": "Weekly",
@@ -133,7 +131,6 @@
   "categoriesPie": "Category Distribution",
   "activityBar": "Activity Bar Chart",
   "searchHint": "Search for description or amount...",
-
   "totalBalance": "Total Balance",
   "showAll": "Show All",
   "recordFirstTransaction": "Record First Transaction",
@@ -162,8 +159,8 @@
   "incomeFilter": "Income",
   "noMatchingTransactions": "No transactions match the selected filters.",
   "saveChanges": "Save Changes",
-  "saveExpense": "Save Expense \u2713",
-  "saveIncome": "Save Income \u2713",
+  "saveExpense": "Save Expense ✓",
+  "saveIncome": "Save Income ✓",
   "deleteTransaction": "Delete Transaction",
   "deleteTransactionConfirm": "Are you sure you want to delete this transaction? This action cannot be undone.",
   "transactionDescription": "Description or transaction title",
@@ -197,5 +194,135 @@
   "emailInvalid": "Invalid email address",
   "selectCurrency": "Select a currency",
   "unknownCurrency": "Unknown currency",
-  "fieldEmpty": "Field is required"
+  "fieldEmpty": "Field is required",
+  "undo": "Undo",
+  "transactionDeleted": "Transaction deleted",
+  "smsTracking": "Bank messages",
+  "smsTrackingDesc": "Record spending and income from bank SMS",
+  "lockReason": "Confirm it's you to open Kam",
+  "lockTitle": "Kam is locked",
+  "lockSubtitle": "Use your fingerprint or phone passcode",
+  "lockLockedOut": "Too many attempts. Signing you out.",
+  "lockAttemptsLeft": "{remaining} of {max} attempts left",
+  "@lockAttemptsLeft": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "lockVerifying": "Checking…",
+  "lockUnlock": "Unlock",
+  "appLock": "App lock",
+  "appLockDesc": "Ask for fingerprint or passcode when opening",
+  "appLockUnsupported": "This phone has no fingerprint or screen lock set up",
+  "appLockEnableReason": "Confirm it's you to turn on app lock",
+  "appLockDisableReason": "Confirm it's you to turn off app lock",
+  "appLockEnabled": "App lock is on",
+  "appLockDisabled": "App lock is off",
+  "appLockFailed": "Couldn't confirm it's you. Nothing changed.",
+  "smsPermissionNeeded": "Allow reading SMS to turn this on",
+  "smsImported": "{count} transactions added",
+  "@smsImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smsNothingNew": "No new bank messages",
+  "smsNotificationsOffDesc": "Off. You won't be told when a transaction is recorded.",
+  "smsTestExpenseDetails": "Purchase • CIB",
+  "smsTestIncomeDetails": "InstaPay received • InstaPay",
+  "smsNoSendersOnPhone": "No messages found, or SMS access isn't allowed",
+  "smsRemoveSenderTitle": "Remove sender?",
+  "smsRemoveSenderConfirm": "Messages from {sender} will no longer be recorded.",
+  "@smsRemoveSenderConfirm": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "smsSenderRemoved": "{sender} removed",
+  "@smsSenderRemoved": {
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "smsRemoveExampleTitle": "Delete example?",
+  "smsRemoveExampleConfirm": "Messages worded like it go back to the built-in rules.",
+  "smsExampleRemoved": "Example deleted",
+  "smsScanEmpty": "No transactions found from your senders",
+  "smsAutoTrack": "Automatic tracking",
+  "smsAutoTrackDesc": "Record a transaction as soon as your bank's message arrives",
+  "smsBackgroundSection": "Running in the background",
+  "smsKeepRunning": "Keep watching when the app is closed",
+  "smsServiceRunning": "Running now",
+  "smsServiceStopped": "Not running",
+  "allowBackground": "Allow running in background",
+  "allowBackgroundOn": "Battery saving won't stop tracking",
+  "allowBackgroundOff": "The phone may stop tracking to save battery",
+  "smsAllow": "Allow",
+  "smsNotifications": "Notifications",
+  "smsNotificationsOn": "You're told when a transaction is recorded",
+  "smsInstaPay": "InstaPay notifications",
+  "smsInstaPayDesc": "Read money sent and received from the InstaPay app",
+  "smsSenders": "Senders",
+  "smsSendersDesc": "Only messages from these senders are recorded.",
+  "smsNoSenders": "No senders yet",
+  "smsAddSender": "Add sender",
+  "smsFromPhone": "From my phone",
+  "smsSenderName": "Sender name as it appears on the message",
+  "smsExamples": "Example messages",
+  "smsExamplesDesc": "Paste a message and say what it is. Messages worded like it are read the same way.",
+  "smsSpending": "Spending",
+  "smsAddExample": "Add example",
+  "smsExampleMessage": "Message text",
+  "smsExampleHint": "Paste the bank message here",
+  "smsPaste": "Paste",
+  "smsAmountRead": "Amount read: {amount}",
+  "@smsAmountRead": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "smsAmountNotFound": "Couldn't find the amount. Type it as it appears in the message.",
+  "smsAmountNotInText": "That number isn't in the message",
+  "smsPastMessages": "Older messages",
+  "smsPastMessagesDesc": "Look through your inbox for transactions that were never recorded.",
+  "smsScan": "Scan inbox",
+  "smsImportFound": "Add {count} found",
+  "@smsImportFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "smsTest": "Send a test notification",
+  "appearance": "Appearance",
+  "appearanceMode": "Mode",
+  "amoled": "AMOLED black",
+  "accentColor": "Accent colour",
+  "accentNone": "None",
+  "accentIndigo": "Indigo",
+  "accentBlue": "Blue",
+  "accentTeal": "Teal",
+  "accentRose": "Rose",
+  "accentAmber": "Amber",
+  "accentCustom": "Custom colour",
+  "glassStrength": "Card contrast",
+  "glassSubtle": "Subtle",
+  "glassNormal": "Normal",
+  "glassStrong": "Strong",
+  "cornerGlow": "Background glow",
+  "cornerGlowDesc": "A soft tint of the accent in the corner"
 }

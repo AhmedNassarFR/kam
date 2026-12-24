@@ -37,7 +37,8 @@ class ReportsFilter {
   final String searchQuery;
   final bool sortAscending;
   final bool sortByAmount; // false = sort by Date
-  final Set<String>? visibleCategoryIds; // null = all categories displayed individually; non-null = only chosen categories displayed, rest folded into "Others"
+  final Set<String>?
+  visibleCategoryIds; // null = all categories displayed individually; non-null = only chosen categories displayed, rest folded into "Others"
 
   ReportsFilter copyWith({
     ReportsTimeRange? timeRange,
@@ -55,13 +56,15 @@ class ReportsFilter {
       customStartDate: customStartDate ?? this.customStartDate,
       customEndDate: customEndDate ?? this.customEndDate,
       kind: kind != null ? kind() : this.kind,
-      selectedCategoryId:
-          selectedCategoryId != null ? selectedCategoryId() : this.selectedCategoryId,
+      selectedCategoryId: selectedCategoryId != null
+          ? selectedCategoryId()
+          : this.selectedCategoryId,
       searchQuery: searchQuery ?? this.searchQuery,
       sortAscending: sortAscending ?? this.sortAscending,
       sortByAmount: sortByAmount ?? this.sortByAmount,
-      visibleCategoryIds:
-          visibleCategoryIds != null ? visibleCategoryIds() : this.visibleCategoryIds,
+      visibleCategoryIds: visibleCategoryIds != null
+          ? visibleCategoryIds()
+          : this.visibleCategoryIds,
     );
   }
 
@@ -109,7 +112,8 @@ class ReportsFilter {
         return (start, end);
       case ReportsTimeRange.custom:
         final start = customStartDate ?? DateTime(now.year, now.month, 1);
-        final end = customEndDate ?? DateTime(now.year, now.month, now.day, 23, 59, 59);
+        final end =
+            customEndDate ?? DateTime(now.year, now.month, now.day, 23, 59, 59);
         return (start, end);
     }
   }
@@ -118,17 +122,17 @@ class ReportsFilter {
 /// Filter Notifier.
 class ReportsFilterNotifier extends StateNotifier<ReportsFilter> {
   ReportsFilterNotifier()
-      : super(
-          const ReportsFilter(
-            timeRange: ReportsTimeRange.monthly,
-            kind: null,
-            selectedCategoryId: null,
-            searchQuery: '',
-            sortAscending: false,
-            sortByAmount: false,
-            visibleCategoryIds: null,
-          ),
-        );
+    : super(
+        const ReportsFilter(
+          timeRange: ReportsTimeRange.monthly,
+          kind: null,
+          selectedCategoryId: null,
+          searchQuery: '',
+          sortAscending: false,
+          sortByAmount: false,
+          visibleCategoryIds: null,
+        ),
+      );
 
   void setTimeRange(ReportsTimeRange range) {
     state = state.copyWith(timeRange: range);
@@ -154,8 +158,12 @@ class ReportsFilterNotifier extends StateNotifier<ReportsFilter> {
     state = state.copyWith(visibleCategoryIds: () => ids);
   }
 
-  void toggleVisibleCategory(String categoryId, Set<String> allAvailableCategoryIds) {
-    final current = state.visibleCategoryIds ?? Set<String>.from(allAvailableCategoryIds);
+  void toggleVisibleCategory(
+    String categoryId,
+    Set<String> allAvailableCategoryIds,
+  ) {
+    final current =
+        state.visibleCategoryIds ?? Set<String>.from(allAvailableCategoryIds);
     final next = Set<String>.from(current);
     if (next.contains(categoryId)) {
       next.remove(categoryId);
@@ -188,9 +196,11 @@ class ReportsFilterNotifier extends StateNotifier<ReportsFilter> {
 
 /// Filter state provider.
 final reportsFilterProvider =
-    StateNotifierProvider.autoDispose<ReportsFilterNotifier, ReportsFilter>((ref) {
-  return ReportsFilterNotifier();
-});
+    StateNotifierProvider.autoDispose<ReportsFilterNotifier, ReportsFilter>((
+      ref,
+    ) {
+      return ReportsFilterNotifier();
+    });
 
 /// State structure holding computed reporting metrics.
 class ReportsState {
@@ -214,7 +224,8 @@ class ReportsState {
   final double totalIncome;
   final double totalExpense;
   final int count;
-  final Map<String, CategorySummary> categoryBreakdown; // categoryId -> summary (aggregated)
+  final Map<String, CategorySummary>
+  categoryBreakdown; // categoryId -> summary (aggregated)
   final Map<String, CategorySummary> allCategoriesBreakdown; // unaggregated
   final List<TimelineDataPoint> timelineData;
   final bool isLoading;
@@ -267,7 +278,9 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
       // 1. Filter by Date Range and soft delete
       final inRangeTransactions = transactions.where((tx) {
         if (tx.isDeleted) return false;
-        final inRange = (tx.date.isAfter(startDate) || tx.date.isAtSameMomentAs(startDate)) &&
+        final inRange =
+            (tx.date.isAfter(startDate) ||
+                tx.date.isAtSameMomentAs(startDate)) &&
             (tx.date.isBefore(endDate) || tx.date.isAtSameMomentAs(endDate));
         return inRange;
       }).toList();
@@ -303,7 +316,9 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
 
       // Group categories for the pie chart view (expenses by default, or income if kind is income)
       final relevantKind = filter.kind ?? TransactionKind.expense;
-      for (final tx in inRangeTransactions.where((t) => t.kind == relevantKind)) {
+      for (final tx in inRangeTransactions.where(
+        (t) => t.kind == relevantKind,
+      )) {
         final catId = tx.categoryId;
         final existing = fullCategoryMap[catId];
         fullCategoryMap[catId] = CategorySummary(
@@ -320,8 +335,12 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
         ..sort((a, b) => b.amount.compareTo(a.amount));
 
       // Determine top category info
-      final topCat = sortedCategories.isNotEmpty ? sortedCategories.first : null;
-      final relevantTotal = relevantKind == TransactionKind.expense ? expense : income;
+      final topCat = sortedCategories.isNotEmpty
+          ? sortedCategories.first
+          : null;
+      final relevantTotal = relevantKind == TransactionKind.expense
+          ? expense
+          : income;
       final topCatPercentage = (topCat != null && relevantTotal > 0)
           ? ((topCat.amount / relevantTotal) * 100)
           : 0.0;
@@ -395,7 +414,9 @@ final reportsStateProvider = Provider.autoDispose<ReportsState>((ref) {
       final diffDays = endDate.difference(startDate).inDays;
       final daysInRange = diffDays <= 0 ? 1 : diffDays + 1;
       final dailyAverage = expense > 0 ? (expense / daysInRange) : 0.0;
-      final savingsRate = income > 0 ? (((income - expense) / income) * 100) : 0.0;
+      final savingsRate = income > 0
+          ? (((income - expense) / income) * 100)
+          : 0.0;
 
       return ReportsState(
         transactions: listTransactions,

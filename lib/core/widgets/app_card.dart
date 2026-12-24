@@ -1,126 +1,49 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/radius.dart';
-import '../theme/shadows.dart';
 import '../theme/spacing.dart';
 
-/// A styled card container.
-/// Wraps content in a rounded surface with optional gradient border and glow.
+/// The glass surface every card in the app is made of.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.strong = false,
     this.color,
-    this.borderRadius,
-    this.shadows,
-    this.gradient,
-    this.border,
+    this.borderColor,
+    this.borderRadius = AppRadius.card,
     this.onTap,
+    this.onLongPress,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry padding;
+
+  /// More opaque glass, for cards carrying a lot of text.
+  final bool strong;
   final Color? color;
-  final BorderRadius? borderRadius;
-  final List<BoxShadow>? shadows;
-  final Gradient? gradient;
-  final BoxBorder? border;
+  final Color? borderColor;
+  final BorderRadius borderRadius;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final resolvedColor = color ?? theme.colorScheme.surface;
-    final resolvedRadius = borderRadius ?? AppRadius.card;
-
-    Widget content = Container(
-      padding: padding ?? const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: gradient == null ? resolvedColor : null,
-        gradient: gradient,
-        borderRadius: resolvedRadius,
-        boxShadow: shadows ?? AppShadows.card,
-        border: border,
-      ),
-      child: child,
+    final p = context.kam;
+    final shape = RoundedRectangleBorder(
+      borderRadius: borderRadius,
+      side: BorderSide(color: borderColor ?? p.glassBorder),
     );
+    final content = Padding(padding: padding, child: child);
 
-    if (onTap != null) {
-      content = Material(
-        color: Colors.transparent,
-        borderRadius: resolvedRadius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: resolvedRadius,
-          child: content,
-        ),
-      );
-    }
-
-    return content;
-  }
-}
-
-/// A gradient card for the balance/summary widgets.
-class GradientCard extends StatelessWidget {
-  const GradientCard({
-    super.key,
-    required this.child,
-    required this.colors,
-    this.padding,
-    this.onTap,
-  });
-
-  final Widget child;
-  final List<Color> colors;
-  final EdgeInsetsGeometry? padding;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      gradient: LinearGradient(
-        colors: colors,
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      shadows: [
-        BoxShadow(
-          color: colors.first.withValues(alpha: 0.4),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-        ),
-      ],
-      padding: padding,
-      onTap: onTap,
-      child: child,
-    );
-  }
-}
-
-/// A glass-morphism style card.
-class GlassCard extends StatelessWidget {
-  const GlassCard({
-    super.key,
-    required this.child,
-    this.padding,
-    this.onTap,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry? padding;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      color: AppColors.whiteAlpha8,
-      border: Border.all(color: AppColors.whiteAlpha12, width: 1),
-      padding: padding,
-      onTap: onTap,
-      shadows: const [],
-      child: child,
+    return Material(
+      color: color ?? (strong ? p.glassStrong : p.glass),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null && onLongPress == null
+          ? content
+          : InkWell(onTap: onTap, onLongPress: onLongPress, child: content),
     );
   }
 }

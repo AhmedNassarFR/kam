@@ -621,4 +621,282 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fieldEmpty => 'Field is required';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get transactionDeleted => 'Transaction deleted';
+
+  @override
+  String get smsTracking => 'Bank messages';
+
+  @override
+  String get smsTrackingDesc => 'Record spending and income from bank SMS';
+
+  @override
+  String get lockReason => 'Confirm it\'s you to open Kam';
+
+  @override
+  String get lockTitle => 'Kam is locked';
+
+  @override
+  String get lockSubtitle => 'Use your fingerprint or phone passcode';
+
+  @override
+  String get lockLockedOut => 'Too many attempts. Signing you out.';
+
+  @override
+  String lockAttemptsLeft(int remaining, int max) {
+    return '$remaining of $max attempts left';
+  }
+
+  @override
+  String get lockVerifying => 'Checking…';
+
+  @override
+  String get lockUnlock => 'Unlock';
+
+  @override
+  String get appLock => 'App lock';
+
+  @override
+  String get appLockDesc => 'Ask for fingerprint or passcode when opening';
+
+  @override
+  String get appLockUnsupported =>
+      'This phone has no fingerprint or screen lock set up';
+
+  @override
+  String get appLockEnableReason => 'Confirm it\'s you to turn on app lock';
+
+  @override
+  String get appLockDisableReason => 'Confirm it\'s you to turn off app lock';
+
+  @override
+  String get appLockEnabled => 'App lock is on';
+
+  @override
+  String get appLockDisabled => 'App lock is off';
+
+  @override
+  String get appLockFailed => 'Couldn\'t confirm it\'s you. Nothing changed.';
+
+  @override
+  String get smsPermissionNeeded => 'Allow reading SMS to turn this on';
+
+  @override
+  String smsImported(int count) {
+    return '$count transactions added';
+  }
+
+  @override
+  String get smsNothingNew => 'No new bank messages';
+
+  @override
+  String get smsNotificationsOffDesc =>
+      'Off. You won\'t be told when a transaction is recorded.';
+
+  @override
+  String get smsTestExpenseDetails => 'Purchase • CIB';
+
+  @override
+  String get smsTestIncomeDetails => 'InstaPay received • InstaPay';
+
+  @override
+  String get smsNoSendersOnPhone =>
+      'No messages found, or SMS access isn\'t allowed';
+
+  @override
+  String get smsRemoveSenderTitle => 'Remove sender?';
+
+  @override
+  String smsRemoveSenderConfirm(String sender) {
+    return 'Messages from $sender will no longer be recorded.';
+  }
+
+  @override
+  String smsSenderRemoved(String sender) {
+    return '$sender removed';
+  }
+
+  @override
+  String get smsRemoveExampleTitle => 'Delete example?';
+
+  @override
+  String get smsRemoveExampleConfirm =>
+      'Messages worded like it go back to the built-in rules.';
+
+  @override
+  String get smsExampleRemoved => 'Example deleted';
+
+  @override
+  String get smsScanEmpty => 'No transactions found from your senders';
+
+  @override
+  String get smsAutoTrack => 'Automatic tracking';
+
+  @override
+  String get smsAutoTrackDesc =>
+      'Record a transaction as soon as your bank\'s message arrives';
+
+  @override
+  String get smsBackgroundSection => 'Running in the background';
+
+  @override
+  String get smsKeepRunning => 'Keep watching when the app is closed';
+
+  @override
+  String get smsServiceRunning => 'Running now';
+
+  @override
+  String get smsServiceStopped => 'Not running';
+
+  @override
+  String get allowBackground => 'Allow running in background';
+
+  @override
+  String get allowBackgroundOn => 'Battery saving won\'t stop tracking';
+
+  @override
+  String get allowBackgroundOff =>
+      'The phone may stop tracking to save battery';
+
+  @override
+  String get smsAllow => 'Allow';
+
+  @override
+  String get smsNotifications => 'Notifications';
+
+  @override
+  String get smsNotificationsOn =>
+      'You\'re told when a transaction is recorded';
+
+  @override
+  String get smsInstaPay => 'InstaPay notifications';
+
+  @override
+  String get smsInstaPayDesc =>
+      'Read money sent and received from the InstaPay app';
+
+  @override
+  String get smsSenders => 'Senders';
+
+  @override
+  String get smsSendersDesc => 'Only messages from these senders are recorded.';
+
+  @override
+  String get smsNoSenders => 'No senders yet';
+
+  @override
+  String get smsAddSender => 'Add sender';
+
+  @override
+  String get smsFromPhone => 'From my phone';
+
+  @override
+  String get smsSenderName => 'Sender name as it appears on the message';
+
+  @override
+  String get smsExamples => 'Example messages';
+
+  @override
+  String get smsExamplesDesc =>
+      'Paste a message and say what it is. Messages worded like it are read the same way.';
+
+  @override
+  String get smsSpending => 'Spending';
+
+  @override
+  String get smsAddExample => 'Add example';
+
+  @override
+  String get smsExampleMessage => 'Message text';
+
+  @override
+  String get smsExampleHint => 'Paste the bank message here';
+
+  @override
+  String get smsPaste => 'Paste';
+
+  @override
+  String smsAmountRead(String amount) {
+    return 'Amount read: $amount';
+  }
+
+  @override
+  String get smsAmountNotFound =>
+      'Couldn\'t find the amount. Type it as it appears in the message.';
+
+  @override
+  String get smsAmountNotInText => 'That number isn\'t in the message';
+
+  @override
+  String get smsPastMessages => 'Older messages';
+
+  @override
+  String get smsPastMessagesDesc =>
+      'Look through your inbox for transactions that were never recorded.';
+
+  @override
+  String get smsScan => 'Scan inbox';
+
+  @override
+  String smsImportFound(int count) {
+    return 'Add $count found';
+  }
+
+  @override
+  String get smsTest => 'Send a test notification';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get appearanceMode => 'Mode';
+
+  @override
+  String get amoled => 'AMOLED black';
+
+  @override
+  String get accentColor => 'Accent colour';
+
+  @override
+  String get accentNone => 'None';
+
+  @override
+  String get accentIndigo => 'Indigo';
+
+  @override
+  String get accentBlue => 'Blue';
+
+  @override
+  String get accentTeal => 'Teal';
+
+  @override
+  String get accentRose => 'Rose';
+
+  @override
+  String get accentAmber => 'Amber';
+
+  @override
+  String get accentCustom => 'Custom colour';
+
+  @override
+  String get glassStrength => 'Card contrast';
+
+  @override
+  String get glassSubtle => 'Subtle';
+
+  @override
+  String get glassNormal => 'Normal';
+
+  @override
+  String get glassStrong => 'Strong';
+
+  @override
+  String get cornerGlow => 'Background glow';
+
+  @override
+  String get cornerGlowDesc => 'A soft tint of the accent in the corner';
 }

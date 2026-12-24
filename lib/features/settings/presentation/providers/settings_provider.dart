@@ -33,17 +33,23 @@ class SettingsNotifier extends StateNotifier<UserSettings> {
   }
 
   Future<void> updateCurrency(String currency) async {
-    final updated = await _repository.patch((s) => s.copyWith(currency: currency));
+    final updated = await _repository.patch(
+      (s) => s.copyWith(currency: currency),
+    );
     state = updated;
   }
 
   Future<void> updateFirstDay(int day) async {
-    final updated = await _repository.patch((s) => s.copyWith(firstDayOfMonth: day));
+    final updated = await _repository.patch(
+      (s) => s.copyWith(firstDayOfMonth: day),
+    );
     state = updated;
   }
 
   Future<void> updateSyncTime(DateTime time) async {
-    final updated = await _repository.patch((s) => s.copyWith(lastSyncedAt: time));
+    final updated = await _repository.patch(
+      (s) => s.copyWith(lastSyncedAt: time),
+    );
     state = updated;
   }
 }
@@ -51,6 +57,6 @@ class SettingsNotifier extends StateNotifier<UserSettings> {
 /// Global settings provider.
 final settingsNotifierProvider =
     StateNotifierProvider<SettingsNotifier, UserSettings>((ref) {
-  final repo = getIt<ISettingsRepository>();
-  return SettingsNotifier(repo);
-});
+      final repo = getIt<ISettingsRepository>();
+      return SettingsNotifier(repo);
+    });

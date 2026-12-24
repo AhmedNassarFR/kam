@@ -1,44 +1,53 @@
 package com.example.kam
 
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.database.Cursor
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.provider.Telephony
-import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
-        private const val TAG = "KamMainActivity"
         private const val CHANNEL = "kam/sms_channel"
-        private var methodChannel: MethodChannel? = null
-        var isForeground: Boolean = false
+        private var channel: MethodChannel? = null
 
-        fun onSmsReceived(sender: String, body: String, timestamp: Long): Boolean {
-            val channel = methodChannel ?: return false
-            Handler(Looper.getMainLooper()).post {
-                try {
-                    val data = mapOf(
-                        "sender" to sender,
-                        "body" to body,
-                        "date" to timestamp
-                    )
-                    channel.invokeMethod("onSmsReceived", data)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error invoking onSmsReceived on MethodChannel", e)
-                }
-            }
-            return true
+        @Volatile
+        var isForeground = false
+            private set
+
+        /** Tells Flutter the queue has something new while the app is on screen. */
+        fun announcePending() {
+            Handler(Looper.getMainLooper()).post { channel?.invokeMethod("onPendingSms", null) }
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        useHighestRefreshRate()
+    }
+
+    // Without this, phones with 90/120 Hz panels run Flutter at 60.
+    private fun useHighestRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        @Suppress("DEPRECATION")
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+        val current = display?.mode ?: return
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
     override fun onResume() {
@@ -47,215 +56,144 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onPause() {
+        isForeground = false
         super.onPause()
-        isForeground = false
-    }
-
-    override fun onDestroy() {
-        isForeground = false
-        methodChannel = null
-        super.onDestroy()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-        methodChannel?.setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
-            when (call.method) {
-                "getPendingSms", "getPendingBackgroundSms" -> {
-                    try {
-                        val pending = SmsReceiver.getPendingSms(applicationContext)
-                        SmsReceiver.clearPendingSms(applicationContext)
-                        result.success(pending)
-                    } catch (e: Exception) {
-                        result.error("PENDING_SMS_ERROR", e.message, null)
-                    }
-                }
-                "clearPendingBackgroundSms" -> {
-                    try {
-                        SmsReceiver.clearPendingSms(applicationContext)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("CLEAR_PENDING_ERROR", e.message, null)
-                    }
-                }
-                "readBankSms" -> {
-                    val senders = call.argument<List<String>>("senders") ?: emptyList()
-                    val limit = call.argument<Int>("limit") ?: 100
-                    val sinceTimestamp = call.argument<Long>("sinceTimestamp") ?: 0L
-                    try {
-                        val messages = readSmsMessages(senders, limit, sinceTimestamp)
-                        result.success(messages)
-                    } catch (e: Exception) {
-                        result.error("READ_SMS_ERROR", e.message, null)
-                    }
-                }
-                "getRecentSmsSenders" -> {
-                    try {
-                        val senders = getDistinctSenders(limit = 100)
-                        result.success(senders)
-                    } catch (e: Exception) {
-                        result.error("QUERY_SENDERS_ERROR", e.message, null)
-                    }
-                }
-                "startBackgroundService" -> {
-                    try {
-                        KamBackgroundService.startService(this)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("START_SERVICE_ERROR", e.message, null)
-                    }
-                }
-                "stopBackgroundService" -> {
-                    try {
-                        KamBackgroundService.stopService(this)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("STOP_SERVICE_ERROR", e.message, null)
-                    }
-                }
-                "isBackgroundServiceRunning" -> {
-                    result.success(KamBackgroundService.isServiceRunning(this))
-                }
-                "showTransactionNotification" -> {
-                    try {
-                        val amount = call.argument<String>("amount") ?: ""
-                        val currency = call.argument<String>("currency") ?: "EGP"
-                        val isExpense = call.argument<Boolean>("isExpense") ?: true
-                        val details = call.argument<String>("details") ?: ""
-                        val language = call.argument<String>("language") ?: "ar"
-
-                        NotificationHelper.showTransactionNotification(
-                            context = this,
-                            amount = amount,
-                            currency = currency,
-                            isExpense = isExpense,
-                            details = details,
-                            language = language
-                        )
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("NOTIFICATION_ERROR", e.message, null)
-                    }
-                }
-                "syncSettingsToNative" -> {
-                    try {
-                        val enabled = call.argument<Boolean>("smsEnabled") ?: false
-                        val senders = call.argument<List<String>>("senders") ?: emptyList()
-                        val language = call.argument<String>("language") ?: "ar"
-                        val currency = call.argument<String>("currency") ?: "EGP"
-                        val bgServiceEnabled = call.argument<Boolean>("bgServiceEnabled") ?: true
-
-                        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                        prefs.edit()
-                            .putBoolean("flutter.pref_sms_enabled", enabled)
-                            .putBoolean("flutter.pref_background_service_enabled", bgServiceEnabled)
-                            .putString("flutter.pref_sms_senders_raw", JSONArray(senders).toString())
-                            .putString("flutter.pref_app_language", language)
-                            .putString("flutter.pref_app_currency", currency)
-                            .apply()
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("SYNC_SETTINGS_ERROR", e.message, null)
-                    }
-                }
-                "isNotificationListenerGranted" -> {
-                    val enabledPackages = NotificationManagerCompat.getEnabledListenerPackages(this)
-                    result.success(enabledPackages.contains(packageName))
-                }
-                "requestNotificationListenerPermission" -> {
-                    try {
-                        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("SETTINGS_ERROR", e.message, null)
-                    }
-                }
-                else -> result.notImplemented()
-            }
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).also {
+            it.setMethodCallHandler(::onMethodCall)
         }
     }
 
-    private fun readSmsMessages(
-        targetSenders: List<String>,
-        limit: Int,
-        sinceTimestamp: Long = 0L
-    ): List<Map<String, Any>> {
-        val list = mutableListOf<Map<String, Any>>()
-        val resolver: ContentResolver = contentResolver
-        val uri = Telephony.Sms.Inbox.CONTENT_URI
-        val projection = arrayOf(
-            Telephony.Sms._ID,
-            Telephony.Sms.ADDRESS,
-            Telephony.Sms.BODY,
-            Telephony.Sms.DATE
-        )
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        channel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
 
-        val selection = if (sinceTimestamp > 0) "${Telephony.Sms.DATE} > ?" else null
-        val selectionArgs = if (sinceTimestamp > 0) arrayOf(sinceTimestamp.toString()) else null
-        val sortOrder = "${Telephony.Sms.DATE} DESC LIMIT $limit"
-
-        val cursor: Cursor? = resolver.query(uri, projection, selection, selectionArgs, sortOrder)
-        cursor?.use {
-            val addressIdx = it.getColumnIndex(Telephony.Sms.ADDRESS)
-            val bodyIdx = it.getColumnIndex(Telephony.Sms.BODY)
-            val dateIdx = it.getColumnIndex(Telephony.Sms.DATE)
-
-            val lowerTargets = targetSenders
-                .map { s -> s.trim().lowercase() }
-                .filter { s -> s.isNotEmpty() }
-
-            while (it.moveToNext()) {
-                val address = if (addressIdx != -1) it.getString(addressIdx) ?: "" else ""
-                val body = if (bodyIdx != -1) it.getString(bodyIdx) ?: "" else ""
-                val date = if (dateIdx != -1) it.getLong(dateIdx) else System.currentTimeMillis()
-
-                val lowerAddr = address.lowercase()
-                val matches = if (lowerTargets.isEmpty()) {
-                    true
-                } else {
-                    lowerTargets.any { target -> lowerAddr.contains(target) }
+    private fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            when (call.method) {
+                "getPendingSms" -> result.success(IncomingMessages.pending(applicationContext))
+                "ackPendingSms" -> {
+                    IncomingMessages.acknowledge(applicationContext, call.argument<Int>("count") ?: 0)
+                    result.success(null)
                 }
+                "readBankSms" -> result.success(
+                    readInbox(
+                        senders = call.argument<List<String>>("senders").orEmpty(),
+                        limit = call.argument<Int>("limit") ?: 100,
+                        since = call.argument<Number>("sinceTimestamp")?.toLong() ?: 0L,
+                    )
+                )
+                "getRecentSmsSenders" -> result.success(recentSenders(limit = 100))
+                "startBackgroundService" -> {
+                    KamBackgroundService.start(this)
+                    result.success(null)
+                }
+                "stopBackgroundService" -> {
+                    KamBackgroundService.stop(this)
+                    result.success(null)
+                }
+                "isBackgroundServiceRunning" -> result.success(KamBackgroundService.isRunning)
+                "showTransactionNotification" -> {
+                    TransactionNotifier.show(
+                        context = this,
+                        amount = call.argument<Number>("amount")?.toDouble() ?: 0.0,
+                        isExpense = call.argument<Boolean>("isExpense") ?: true,
+                        details = call.argument<String>("details").orEmpty(),
+                        settings = KamSettings.read(this),
+                    )
+                    result.success(null)
+                }
+                "syncSettingsToNative" -> {
+                    saveSettings(call)
+                    result.success(null)
+                }
+                "isNotificationListenerGranted" -> result.success(
+                    NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+                )
+                "requestNotificationListenerPermission" -> {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    result.success(null)
+                }
+                "isIgnoringBatteryOptimizations" -> result.success(
+                    getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+                )
+                "requestIgnoreBatteryOptimizations" -> {
+                    requestBatteryExemption()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (e: Exception) {
+            result.error("KAM_NATIVE", e.message, null)
+        }
+    }
 
-                if (matches) {
-                    list.add(
-                        mapOf(
-                            "sender" to address,
-                            "body" to body,
-                            "date" to date
-                        )
+    private fun saveSettings(call: MethodCall) {
+        val examples = JSONArray()
+        for (example in call.argument<List<Map<String, Any>>>("examples").orEmpty()) {
+            examples.put(JSONObject(example))
+        }
+        getSharedPreferences(KamSettings.PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KamSettings.KEY_SMS_ENABLED, call.argument<Boolean>("smsEnabled") ?: false)
+            .putBoolean(KamSettings.KEY_SERVICE_ENABLED, call.argument<Boolean>("bgServiceEnabled") ?: true)
+            .putString(KamSettings.KEY_SENDERS, JSONArray(call.argument<List<String>>("senders").orEmpty()).toString())
+            .putString(KamSettings.KEY_EXAMPLES, examples.toString())
+            .putString(KamSettings.KEY_LANGUAGE, call.argument<String>("language") ?: "ar")
+            .putString(KamSettings.KEY_CURRENCY, call.argument<String>("currency") ?: "EGP")
+            .apply()
+    }
+
+    private fun requestBatteryExemption() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            )
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun readInbox(senders: List<String>, limit: Int, since: Long): List<Map<String, Any>> {
+        val wanted = senders.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val messages = mutableListOf<Map<String, Any>>()
+        contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+            if (since > 0) "${Telephony.Sms.DATE} > ?" else null,
+            if (since > 0) arrayOf(since.toString()) else null,
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { cursor ->
+            // The limit counts matching messages, so a busy inbox does not hide bank ones.
+            while (cursor.moveToNext() && messages.size < limit) {
+                val address = cursor.getString(0).orEmpty()
+                val from = address.lowercase()
+                if (wanted.isEmpty() || wanted.any(from::contains)) {
+                    messages.add(
+                        mapOf("sender" to address, "body" to cursor.getString(1).orEmpty(), "date" to cursor.getLong(2))
                     )
                 }
             }
         }
-        return list
+        return messages
     }
 
-    private fun getDistinctSenders(limit: Int): List<String> {
+    private fun recentSenders(limit: Int): List<String> {
         val senders = linkedSetOf<String>()
-        val resolver: ContentResolver = contentResolver
-        val uri = Telephony.Sms.Inbox.CONTENT_URI
-        val projection = arrayOf(Telephony.Sms.ADDRESS)
-        val sortOrder = "${Telephony.Sms.DATE} DESC LIMIT $limit"
-
-        val cursor: Cursor? = resolver.query(uri, projection, null, null, sortOrder)
-        cursor?.use {
-            val addressIdx = it.getColumnIndex(Telephony.Sms.ADDRESS)
-            while (it.moveToNext()) {
-                if (addressIdx != -1) {
-                    val addr = it.getString(addressIdx)
-                    if (!addr.isNullOrBlank()) {
-                        senders.add(addr.trim())
-                    }
-                }
+        contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms.ADDRESS),
+            null,
+            null,
+            "${Telephony.Sms.DATE} DESC",
+        )?.use { cursor ->
+            while (cursor.moveToNext() && senders.size < limit) {
+                cursor.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let(senders::add)
             }
         }
         return senders.toList()
-    }
-
-    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        methodChannel = null
-        super.cleanUpFlutterEngine(flutterEngine)
     }
 }

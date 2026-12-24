@@ -1267,6 +1267,516 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Field is required'**
   String get fieldEmpty;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @transactionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction deleted'**
+  String get transactionDeleted;
+
+  /// No description provided for @smsTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank messages'**
+  String get smsTracking;
+
+  /// No description provided for @smsTrackingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Record spending and income from bank SMS'**
+  String get smsTrackingDesc;
+
+  /// No description provided for @lockReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you to open Kam'**
+  String get lockReason;
+
+  /// No description provided for @lockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kam is locked'**
+  String get lockTitle;
+
+  /// No description provided for @lockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your fingerprint or phone passcode'**
+  String get lockSubtitle;
+
+  /// No description provided for @lockLockedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Signing you out.'**
+  String get lockLockedOut;
+
+  /// No description provided for @lockAttemptsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {max} attempts left'**
+  String lockAttemptsLeft(int remaining, int max);
+
+  /// No description provided for @lockVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get lockVerifying;
+
+  /// No description provided for @lockUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get lockUnlock;
+
+  /// No description provided for @appLock.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock'**
+  String get appLock;
+
+  /// No description provided for @appLockDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for fingerprint or passcode when opening'**
+  String get appLockDesc;
+
+  /// No description provided for @appLockUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone has no fingerprint or screen lock set up'**
+  String get appLockUnsupported;
+
+  /// No description provided for @appLockEnableReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you to turn on app lock'**
+  String get appLockEnableReason;
+
+  /// No description provided for @appLockDisableReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it\'s you to turn off app lock'**
+  String get appLockDisableReason;
+
+  /// No description provided for @appLockEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock is on'**
+  String get appLockEnabled;
+
+  /// No description provided for @appLockDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'App lock is off'**
+  String get appLockDisabled;
+
+  /// No description provided for @appLockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t confirm it\'s you. Nothing changed.'**
+  String get appLockFailed;
+
+  /// No description provided for @smsPermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow reading SMS to turn this on'**
+  String get smsPermissionNeeded;
+
+  /// No description provided for @smsImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} transactions added'**
+  String smsImported(int count);
+
+  /// No description provided for @smsNothingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'No new bank messages'**
+  String get smsNothingNew;
+
+  /// No description provided for @smsNotificationsOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. You won\'t be told when a transaction is recorded.'**
+  String get smsNotificationsOffDesc;
+
+  /// No description provided for @smsTestExpenseDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase • CIB'**
+  String get smsTestExpenseDetails;
+
+  /// No description provided for @smsTestIncomeDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay received • InstaPay'**
+  String get smsTestIncomeDetails;
+
+  /// No description provided for @smsNoSendersOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages found, or SMS access isn\'t allowed'**
+  String get smsNoSendersOnPhone;
+
+  /// No description provided for @smsRemoveSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove sender?'**
+  String get smsRemoveSenderTitle;
+
+  /// No description provided for @smsRemoveSenderConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages from {sender} will no longer be recorded.'**
+  String smsRemoveSenderConfirm(String sender);
+
+  /// No description provided for @smsSenderRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{sender} removed'**
+  String smsSenderRemoved(String sender);
+
+  /// No description provided for @smsRemoveExampleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete example?'**
+  String get smsRemoveExampleTitle;
+
+  /// No description provided for @smsRemoveExampleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages worded like it go back to the built-in rules.'**
+  String get smsRemoveExampleConfirm;
+
+  /// No description provided for @smsExampleRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Example deleted'**
+  String get smsExampleRemoved;
+
+  /// No description provided for @smsScanEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions found from your senders'**
+  String get smsScanEmpty;
+
+  /// No description provided for @smsAutoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic tracking'**
+  String get smsAutoTrack;
+
+  /// No description provided for @smsAutoTrackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a transaction as soon as your bank\'s message arrives'**
+  String get smsAutoTrackDesc;
+
+  /// No description provided for @smsBackgroundSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Running in the background'**
+  String get smsBackgroundSection;
+
+  /// No description provided for @smsKeepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep watching when the app is closed'**
+  String get smsKeepRunning;
+
+  /// No description provided for @smsServiceRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running now'**
+  String get smsServiceRunning;
+
+  /// No description provided for @smsServiceStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not running'**
+  String get smsServiceStopped;
+
+  /// No description provided for @allowBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow running in background'**
+  String get allowBackground;
+
+  /// No description provided for @allowBackgroundOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery saving won\'t stop tracking'**
+  String get allowBackgroundOn;
+
+  /// No description provided for @allowBackgroundOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone may stop tracking to save battery'**
+  String get allowBackgroundOff;
+
+  /// No description provided for @smsAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get smsAllow;
+
+  /// No description provided for @smsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get smsNotifications;
+
+  /// No description provided for @smsNotificationsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re told when a transaction is recorded'**
+  String get smsNotificationsOn;
+
+  /// No description provided for @smsInstaPay.
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay notifications'**
+  String get smsInstaPay;
+
+  /// No description provided for @smsInstaPayDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Read money sent and received from the InstaPay app'**
+  String get smsInstaPayDesc;
+
+  /// No description provided for @smsSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders'**
+  String get smsSenders;
+
+  /// No description provided for @smsSendersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only messages from these senders are recorded.'**
+  String get smsSendersDesc;
+
+  /// No description provided for @smsNoSenders.
+  ///
+  /// In en, this message translates to:
+  /// **'No senders yet'**
+  String get smsNoSenders;
+
+  /// No description provided for @smsAddSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sender'**
+  String get smsAddSender;
+
+  /// No description provided for @smsFromPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'From my phone'**
+  String get smsFromPhone;
+
+  /// No description provided for @smsSenderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender name as it appears on the message'**
+  String get smsSenderName;
+
+  /// No description provided for @smsExamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Example messages'**
+  String get smsExamples;
+
+  /// No description provided for @smsExamplesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a message and say what it is. Messages worded like it are read the same way.'**
+  String get smsExamplesDesc;
+
+  /// No description provided for @smsSpending.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get smsSpending;
+
+  /// No description provided for @smsAddExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Add example'**
+  String get smsAddExample;
+
+  /// No description provided for @smsExampleMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message text'**
+  String get smsExampleMessage;
+
+  /// No description provided for @smsExampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the bank message here'**
+  String get smsExampleHint;
+
+  /// No description provided for @smsPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get smsPaste;
+
+  /// No description provided for @smsAmountRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount read: {amount}'**
+  String smsAmountRead(String amount);
+
+  /// No description provided for @smsAmountNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the amount. Type it as it appears in the message.'**
+  String get smsAmountNotFound;
+
+  /// No description provided for @smsAmountNotInText.
+  ///
+  /// In en, this message translates to:
+  /// **'That number isn\'t in the message'**
+  String get smsAmountNotInText;
+
+  /// No description provided for @smsPastMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Older messages'**
+  String get smsPastMessages;
+
+  /// No description provided for @smsPastMessagesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Look through your inbox for transactions that were never recorded.'**
+  String get smsPastMessagesDesc;
+
+  /// No description provided for @smsScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan inbox'**
+  String get smsScan;
+
+  /// No description provided for @smsImportFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count} found'**
+  String smsImportFound(int count);
+
+  /// No description provided for @smsTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test notification'**
+  String get smsTest;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @appearanceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode'**
+  String get appearanceMode;
+
+  /// No description provided for @amoled.
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED black'**
+  String get amoled;
+
+  /// No description provided for @accentColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent colour'**
+  String get accentColor;
+
+  /// No description provided for @accentNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get accentNone;
+
+  /// No description provided for @accentIndigo.
+  ///
+  /// In en, this message translates to:
+  /// **'Indigo'**
+  String get accentIndigo;
+
+  /// No description provided for @accentBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get accentBlue;
+
+  /// No description provided for @accentTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get accentTeal;
+
+  /// No description provided for @accentRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get accentRose;
+
+  /// No description provided for @accentAmber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get accentAmber;
+
+  /// No description provided for @accentCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom colour'**
+  String get accentCustom;
+
+  /// No description provided for @glassStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Card contrast'**
+  String get glassStrength;
+
+  /// No description provided for @glassSubtle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle'**
+  String get glassSubtle;
+
+  /// No description provided for @glassNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get glassNormal;
+
+  /// No description provided for @glassStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get glassStrong;
+
+  /// No description provided for @cornerGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Background glow'**
+  String get cornerGlow;
+
+  /// No description provided for @cornerGlowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A soft tint of the accent in the corner'**
+  String get cornerGlowDesc;
 }
 
 class _AppLocalizationsDelegate

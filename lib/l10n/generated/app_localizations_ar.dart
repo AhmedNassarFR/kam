@@ -618,4 +618,279 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fieldEmpty => 'الحقل مطلوب';
+
+  @override
+  String get undo => 'تراجع';
+
+  @override
+  String get transactionDeleted => 'تم حذف المعاملة';
+
+  @override
+  String get smsTracking => 'رسائل البنك';
+
+  @override
+  String get smsTrackingDesc => 'تسجيل المصروفات والدخل من رسائل البنك';
+
+  @override
+  String get lockReason => 'أكّد هويتك لفتح كام';
+
+  @override
+  String get lockTitle => 'كام مقفل';
+
+  @override
+  String get lockSubtitle => 'استخدم بصمتك أو رمز مرور الهاتف';
+
+  @override
+  String get lockLockedOut => 'محاولات كثيرة. جارٍ تسجيل الخروج.';
+
+  @override
+  String lockAttemptsLeft(int remaining, int max) {
+    return 'متبقٍ $remaining من $max محاولات';
+  }
+
+  @override
+  String get lockVerifying => 'جارٍ التحقق…';
+
+  @override
+  String get lockUnlock => 'فتح القفل';
+
+  @override
+  String get appLock => 'قفل التطبيق';
+
+  @override
+  String get appLockDesc => 'طلب البصمة أو رمز المرور عند الفتح';
+
+  @override
+  String get appLockUnsupported =>
+      'لا توجد بصمة أو قفل شاشة مُعدّ على هذا الهاتف';
+
+  @override
+  String get appLockEnableReason => 'أكّد هويتك لتفعيل قفل التطبيق';
+
+  @override
+  String get appLockDisableReason => 'أكّد هويتك لإيقاف قفل التطبيق';
+
+  @override
+  String get appLockEnabled => 'تم تفعيل قفل التطبيق';
+
+  @override
+  String get appLockDisabled => 'تم إيقاف قفل التطبيق';
+
+  @override
+  String get appLockFailed => 'تعذّر تأكيد هويتك. لم يتغير شيء.';
+
+  @override
+  String get smsPermissionNeeded => 'اسمح بقراءة الرسائل لتفعيل هذه الميزة';
+
+  @override
+  String smsImported(int count) {
+    return 'تمت إضافة $count معاملة';
+  }
+
+  @override
+  String get smsNothingNew => 'لا توجد رسائل بنكية جديدة';
+
+  @override
+  String get smsNotificationsOffDesc =>
+      'متوقفة. لن يصلك تنبيه عند تسجيل معاملة.';
+
+  @override
+  String get smsTestExpenseDetails => 'مشتريات • CIB';
+
+  @override
+  String get smsTestIncomeDetails => 'استلام إنستاباي • InstaPay';
+
+  @override
+  String get smsNoSendersOnPhone =>
+      'لم يتم العثور على رسائل أو لم يُسمح بقراءة الرسائل';
+
+  @override
+  String get smsRemoveSenderTitle => 'إزالة المرسل؟';
+
+  @override
+  String smsRemoveSenderConfirm(String sender) {
+    return 'لن تُسجَّل رسائل $sender بعد الآن.';
+  }
+
+  @override
+  String smsSenderRemoved(String sender) {
+    return 'تمت إزالة $sender';
+  }
+
+  @override
+  String get smsRemoveExampleTitle => 'حذف المثال؟';
+
+  @override
+  String get smsRemoveExampleConfirm =>
+      'الرسائل المشابهة له ستعود إلى القواعد الأساسية.';
+
+  @override
+  String get smsExampleRemoved => 'تم حذف المثال';
+
+  @override
+  String get smsScanEmpty => 'لم يتم العثور على معاملات من المرسلين المحددين';
+
+  @override
+  String get smsAutoTrack => 'التسجيل التلقائي';
+
+  @override
+  String get smsAutoTrackDesc => 'تسجيل المعاملة فور وصول رسالة البنك';
+
+  @override
+  String get smsBackgroundSection => 'العمل في الخلفية';
+
+  @override
+  String get smsKeepRunning => 'المتابعة والتطبيق مغلق';
+
+  @override
+  String get smsServiceRunning => 'يعمل الآن';
+
+  @override
+  String get smsServiceStopped => 'متوقف';
+
+  @override
+  String get allowBackground => 'السماح بالعمل في الخلفية';
+
+  @override
+  String get allowBackgroundOn => 'توفير البطارية لن يوقف التسجيل';
+
+  @override
+  String get allowBackgroundOff => 'قد يوقف الهاتف التسجيل لتوفير البطارية';
+
+  @override
+  String get smsAllow => 'السماح';
+
+  @override
+  String get smsNotifications => 'الإشعارات';
+
+  @override
+  String get smsNotificationsOn => 'يصلك تنبيه عند تسجيل معاملة';
+
+  @override
+  String get smsInstaPay => 'إشعارات إنستاباي';
+
+  @override
+  String get smsInstaPayDesc =>
+      'قراءة عمليات الإرسال والاستلام من تطبيق إنستاباي';
+
+  @override
+  String get smsSenders => 'المرسلون';
+
+  @override
+  String get smsSendersDesc => 'تُسجَّل الرسائل الواردة من هؤلاء المرسلين فقط.';
+
+  @override
+  String get smsNoSenders => 'لا يوجد مرسلون بعد';
+
+  @override
+  String get smsAddSender => 'إضافة مرسل';
+
+  @override
+  String get smsFromPhone => 'من هاتفي';
+
+  @override
+  String get smsSenderName => 'اسم المرسل كما يظهر في الرسالة';
+
+  @override
+  String get smsExamples => 'رسائل نموذجية';
+
+  @override
+  String get smsExamplesDesc =>
+      'الصق رسالة وحدّد نوعها. الرسائل المشابهة لها تُقرأ بالطريقة نفسها.';
+
+  @override
+  String get smsSpending => 'مصروف';
+
+  @override
+  String get smsAddExample => 'إضافة مثال';
+
+  @override
+  String get smsExampleMessage => 'نص الرسالة';
+
+  @override
+  String get smsExampleHint => 'الصق رسالة البنك هنا';
+
+  @override
+  String get smsPaste => 'لصق';
+
+  @override
+  String smsAmountRead(String amount) {
+    return 'المبلغ المقروء: $amount';
+  }
+
+  @override
+  String get smsAmountNotFound =>
+      'تعذّر إيجاد المبلغ. اكتبه كما يظهر في الرسالة.';
+
+  @override
+  String get smsAmountNotInText => 'هذا الرقم غير موجود في الرسالة';
+
+  @override
+  String get smsPastMessages => 'الرسائل السابقة';
+
+  @override
+  String get smsPastMessagesDesc =>
+      'ابحث في صندوق الوارد عن معاملات لم تُسجَّل.';
+
+  @override
+  String get smsScan => 'فحص الوارد';
+
+  @override
+  String smsImportFound(int count) {
+    return 'إضافة $count معاملة';
+  }
+
+  @override
+  String get smsTest => 'إرسال إشعار تجريبي';
+
+  @override
+  String get appearance => 'المظهر';
+
+  @override
+  String get appearanceMode => 'الوضع';
+
+  @override
+  String get amoled => 'أسود AMOLED';
+
+  @override
+  String get accentColor => 'لون التمييز';
+
+  @override
+  String get accentNone => 'بدون';
+
+  @override
+  String get accentIndigo => 'نيلي';
+
+  @override
+  String get accentBlue => 'أزرق';
+
+  @override
+  String get accentTeal => 'فيروزي';
+
+  @override
+  String get accentRose => 'وردي';
+
+  @override
+  String get accentAmber => 'كهرماني';
+
+  @override
+  String get accentCustom => 'لون مخصص';
+
+  @override
+  String get glassStrength => 'تباين البطاقات';
+
+  @override
+  String get glassSubtle => 'خفيف';
+
+  @override
+  String get glassNormal => 'عادي';
+
+  @override
+  String get glassStrong => 'قوي';
+
+  @override
+  String get cornerGlow => 'توهج الخلفية';
+
+  @override
+  String get cornerGlowDesc => 'لمسة خفيفة من لون التمييز في الزاوية';
 }

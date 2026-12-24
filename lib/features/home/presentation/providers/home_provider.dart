@@ -7,9 +7,9 @@ import '../../../transactions/domain/repositories/i_transaction_repository.dart'
 /// Stream provider for all active transactions from the database.
 final transactionsStreamProvider =
     StreamProvider.autoDispose<List<TransactionModel>>((ref) {
-  final repository = getIt<ITransactionRepository>();
-  return repository.watchAll();
-});
+      final repository = getIt<ITransactionRepository>();
+      return repository.watchAll();
+    });
 
 /// State class for the HomeScreen representation.
 class HomeState {

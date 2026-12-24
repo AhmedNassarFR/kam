@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
-import '../../../../core/utils/icon_resolver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../core/di/injection.dart';
-import '../../../../core/constants/app_enums.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/text_styles.dart';
-import '../../../../core/theme/spacing.dart';
-import '../../../../core/widgets/app_card.dart';
-import '../../../../core/sync/sync_queue_helper.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/app_enums.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/sync/sync_queue_helper.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/spacing.dart';
+import '../../../../core/theme/text_styles.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/widgets/app_sheet.dart';
+import '../../../../core/widgets/app_states.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/models/category_model.dart';
 import '../../domain/repositories/i_category_repository.dart';
+import '../category_actions.dart';
 import '../providers/categories_provider.dart';
+import '../widgets/category_display.dart';
 import '../widgets/category_picker_sheet.dart';
 
-/// Screen managing Categories list with drag-to-reorder, edit, and delete support.
+/// Add, edit, reorder and delete categories.
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
 
@@ -23,241 +28,186 @@ class CategoriesScreen extends ConsumerStatefulWidget {
   ConsumerState<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends ConsumerState<CategoriesScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
+  CategoryKind _kind = CategoryKind.expense;
 
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _openCategoryEditor([CategoryModel? cat, CategoryKind kind = CategoryKind.expense]) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => CategoryEditorSheet(
-        kind: kind,
-        category: cat,
-      ),
+  void _openEditor([CategoryModel? category]) {
+    showAppSheet<void>(
+      context,
+      builder: (_) => CategoryEditorSheet(kind: _kind, category: category),
     );
   }
 
-  Future<void> _deleteCategory(CategoryModel cat) async {
-    final localizations = AppLocalizations.of(context)!;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(localizations.deleteCategoryTitle, textAlign: TextAlign.right),
-        content: Text(
-          localizations.deleteCategoryConfirm(cat.nameAr),
-          textAlign: TextAlign.right,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(localizations.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(localizations.delete, style: const TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && mounted) {
-      final repository = getIt<ICategoryRepository>();
-      await repository.delete(cat.id);
-      await SyncQueueHelper.queueDelete(
-        collection: AppConstants.categoriesCollection,
-        documentId: cat.id,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(localizations.categoryDeleted),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleReorder(
+  Future<void> _reorder(
     int oldIndex,
     int newIndex,
     List<CategoryModel> categories,
   ) async {
-    if (newIndex > oldIndex) {
-      newIndex -= 1;
-    }
-    final list = List<CategoryModel>.from(categories);
-    final item = list.removeAt(oldIndex);
-    list.insert(newIndex, item);
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex == oldIndex) return;
 
-    final repository = getIt<ICategoryRepository>();
-    await repository.reorder(list);
+    final ordered = List<CategoryModel>.of(categories);
+    ordered.insert(newIndex, ordered.removeAt(oldIndex));
+    await getIt<ICategoryRepository>().reorder(ordered);
 
-    for (int i = 0; i < list.length; i++) {
-      final cat = list[i].copyWith(sortOrder: i, updatedAt: DateTime.now());
+    final now = DateTime.now();
+    for (var i = 0; i < ordered.length; i++) {
+      // Only the rows whose position changed need to go to the cloud.
+      if (ordered[i].id == categories[i].id) continue;
+      final moved = ordered[i].copyWith(sortOrder: i, updatedAt: now);
       await SyncQueueHelper.queue(
         operation: SyncOperation.update,
         collection: AppConstants.categoriesCollection,
-        documentId: cat.id,
-        payload: cat.toJson(),
+        documentId: moved.id,
+        payload: moved.toJson(),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
-    final expenseAsync = ref.watch(expenseCategoriesProvider);
-    final incomeAsync = ref.watch(incomeCategoriesProvider);
+    final l10n = AppLocalizations.of(context)!;
+    final categoriesAsync = ref.watch(
+      _kind.isExpense ? expenseCategoriesProvider : incomeCategoriesProvider,
+    );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(localizations.manageCategories),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppColors.primary,
-          labelColor: Theme.of(context).colorScheme.onSurface,
-          unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          tabs: [
-            Tab(text: localizations.categoriesExpense),
-            Tab(text: localizations.categoriesIncome),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildCategoryList(
-            asyncValue: expenseAsync,
-            kind: CategoryKind.expense,
-          ),
-          _buildCategoryList(
-            asyncValue: incomeAsync,
-            kind: CategoryKind.income,
+    return AppScaffold(
+      appBar: ScreenHeader(
+        title: l10n.manageCategories,
+        actions: [
+          AppIconButton(
+            icon: Icons.add_rounded,
+            tooltip: l10n.addNewCategory,
+            filled: true,
+            onPressed: _openEditor,
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          final kind =
-              _tabController.index == 0 ? CategoryKind.expense : CategoryKind.income;
-          _openCategoryEditor(null, kind);
-        },
-        backgroundColor: AppColors.primary,
-        child: const Icon(Icons.add, color: Colors.white),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding,
+              AppSpacing.sm,
+              AppSpacing.screenPadding,
+              AppSpacing.md,
+            ),
+            child: AppSegmented<CategoryKind>(
+              segments: {
+                CategoryKind.expense: l10n.categoriesExpense,
+                CategoryKind.income: l10n.categoriesIncome,
+              },
+              selected: _kind,
+              onChanged: (kind) => setState(() => _kind = kind),
+            ),
+          ),
+          Expanded(
+            child: categoriesAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, _) =>
+                  Center(child: Text(l10n.errorLoadingCategories(err))),
+              data: (categories) {
+                if (categories.isEmpty) {
+                  return AppEmptyState(
+                    icon: Icons.category_outlined,
+                    title: l10n.noCategoriesYet,
+                  );
+                }
+                return ReorderableListView.builder(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenPadding,
+                    0,
+                    AppSpacing.screenPadding,
+                    AppSpacing.xl2 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  buildDefaultDragHandles: false,
+                  proxyDecorator: (child, _, _) =>
+                      Material(color: Colors.transparent, child: child),
+                  itemCount: categories.length,
+                  onReorder: (from, to) => _reorder(from, to, categories),
+                  itemBuilder: (context, index) {
+                    final category = categories[index];
+                    return Padding(
+                      key: ValueKey(category.id),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: _CategoryRow(
+                        index: index,
+                        category: category,
+                        onEdit: () => _openEditor(category),
+                        onDelete: () =>
+                            deleteCategoryWithUndo(context, category),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildCategoryList({
-    required AsyncValue<List<CategoryModel>> asyncValue,
-    required CategoryKind kind,
-  }) {
-    final localizations = AppLocalizations.of(context)!;
-    return asyncValue.when(
-      data: (categories) {
-        if (categories.isEmpty) {
-          return Center(
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.index,
+    required this.category,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final int index;
+  final CategoryModel category;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kam;
+    final l10n = AppLocalizations.of(context)!;
+
+    return AppCard(
+      strong: true,
+      padding: const EdgeInsetsDirectional.only(
+        start: AppSpacing.md,
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
+      onTap: onEdit,
+      child: Row(
+        children: [
+          CategoryAvatar(icon: category.icon, colorValue: category.colorValue),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
             child: Text(
-              localizations.noCategoriesYet,
-              style: AppTextStyles.bodyMedium,
+              category.label(context),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleMedium.copyWith(color: p.textPrimary),
             ),
-          );
-        }
-
-        return ReorderableListView.builder(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
           ),
-          itemCount: categories.length,
-          onReorder: (oldIdx, newIdx) =>
-              _handleReorder(oldIdx, newIdx, categories),
-          itemBuilder: (context, index) {
-            final cat = categories[index];
-            final color = Color(cat.colorValue);
-
-            final iconData = IconResolver.fromCodePointString(cat.icon);
-
-            return Padding(
-              key: ValueKey(cat.id),
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.drag_handle_rounded,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () => _openCategoryEditor(cat, kind),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.error,
-                        size: 20,
-                      ),
-                      onPressed: () => _deleteCategory(cat),
-                    ),
-
-                    const Spacer(),
-
-                    Text(
-                      cat.nameAr,
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.end,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Icon(
-                          iconData,
-                          color: color,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          if (!category.isDefault)
+            IconButton(
+              tooltip: l10n.delete,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: p.expense,
+                size: 20,
               ),
-            );
-          },
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(
-        child: Text(localizations.errorLoadingCategories(err)),
+              onPressed: onDelete,
+            ),
+          ReorderableDragStartListener(
+            index: index,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
+              ),
+              child: Icon(Icons.drag_indicator_rounded, color: p.textMuted),
+            ),
+          ),
+        ],
       ),
     );
   }

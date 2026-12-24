@@ -9,10 +9,7 @@ import '../providers/reports_provider.dart';
 
 /// Grouped bar chart rendering daily/weekly Income vs Expense bars using fl_chart.
 class BarChartWidget extends StatelessWidget {
-  const BarChartWidget({
-    super.key,
-    required this.timelineData,
-  });
+  const BarChartWidget({super.key, required this.timelineData});
 
   final List<TimelineDataPoint> timelineData;
 
@@ -63,7 +60,11 @@ class BarChartWidget extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _buildLegendItem(context, localizations.expenses, AppColors.expense),
+            _buildLegendItem(
+              context,
+              localizations.expenses,
+              AppColors.expense,
+            ),
             const SizedBox(width: AppSpacing.xl),
             _buildLegendItem(context, localizations.income, AppColors.income),
           ],
@@ -72,59 +73,72 @@ class BarChartWidget extends StatelessWidget {
 
         SizedBox(
           height: 220,
-          child: BarChart(
-            BarChartData(
-              alignment: BarChartAlignment.spaceAround,
-              maxY: _calculateMaxY(dataPoints),
-              barTouchData: BarTouchData(
-                enabled: true,
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipColor: (_) => Theme.of(context).colorScheme.surfaceContainerHighest,
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                    final isIncome = rodIndex == 1;
-                    return BarTooltipItem(
-                      '${isIncome ? localizations.income : localizations.expense}\n${rod.toY.toStringAsFixed(1)} ${localizations.currencySymbol}',
-                      AppTextStyles.labelSmall.copyWith(
-                        color: isIncome ? AppColors.income : AppColors.expense,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    );
-                  },
-                ),
-              ),
-              titlesData: FlTitlesData(
-                show: true,
-                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    getTitlesWidget: (value, meta) {
-                      final idx = value.toInt();
-                      if (idx < 0 || idx >= dataPoints.length) {
-                        return const SizedBox.shrink();
-                      }
-                      final date = dataPoints[idx].date;
-                      final label = DateFormat('dd/MM').format(date);
-                      return SideTitleWidget(
-                        meta: meta,
-                        space: 8,
-                        child: Text(
-                          label,
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
+          child: RepaintBoundary(
+            child: BarChart(
+              BarChartData(
+                alignment: BarChartAlignment.spaceAround,
+                maxY: _calculateMaxY(dataPoints),
+                barTouchData: BarTouchData(
+                  enabled: true,
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipColor: (_) =>
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final isIncome = rodIndex == 1;
+                      return BarTooltipItem(
+                        '${isIncome ? localizations.income : localizations.expense}\n${rod.toY.toStringAsFixed(1)} ${localizations.currencySymbol}',
+                        AppTextStyles.labelSmall.copyWith(
+                          color: isIncome
+                              ? AppColors.income
+                              : AppColors.expense,
+                          fontWeight: FontWeight.bold,
                         ),
                       );
                     },
                   ),
                 ),
+                titlesData: FlTitlesData(
+                  show: true,
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (value, meta) {
+                        final idx = value.toInt();
+                        if (idx < 0 || idx >= dataPoints.length) {
+                          return const SizedBox.shrink();
+                        }
+                        final date = dataPoints[idx].date;
+                        final label = DateFormat('dd/MM').format(date);
+                        return SideTitleWidget(
+                          meta: meta,
+                          space: 8,
+                          child: Text(
+                            label,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                              fontSize: 10,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                gridData: const FlGridData(show: false),
+                borderData: FlBorderData(show: false),
+                barGroups: barGroups,
               ),
-              gridData: const FlGridData(show: false),
-              borderData: FlBorderData(show: false),
-              barGroups: barGroups,
             ),
           ),
         ),

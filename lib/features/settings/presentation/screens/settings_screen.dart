@@ -7,11 +7,16 @@ import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/app_sheet.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../reports/presentation/providers/reports_provider.dart';
 import '../../../reports/presentation/widgets/export_bottom_sheet.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/appearance_section.dart';
 import '../widgets/settings_pickers.dart';
 import '../../domain/services/backup_restore_service.dart';
 import '../../../../core/di/injection.dart';
@@ -37,22 +42,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _handleToggleBiometric(bool enable) async {
+    final localizations = AppLocalizations.of(context)!;
     final supported = await _biometricService.isDeviceSupported();
     if (!supported && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('الجهاز لا يدعم البصمة أو لم يتم إعداد رمز قفل للشاشة'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(localizations.appLockUnsupported)));
       return;
     }
 
     final reason = enable
-        ? 'يرجى تأكيد هويتك بالبصمة أو رمز مرور الهاتف لتفعيل قفل التطبيق'
-        : 'يرجى تأكيد هويتك بالبصمة أو رمز مرور الهاتف لإلغاء قفل التطبيق';
+        ? localizations.appLockEnableReason
+        : localizations.appLockDisableReason;
 
-    final result = await _biometricService.authenticate(localizedReason: reason);
+    final result = await _biometricService.authenticate(
+      localizedReason: reason,
+    );
     if (result == BiometricAuthResult.success) {
       await _biometricService.setBiometricEnabled(enable);
       if (mounted) {
@@ -61,23 +66,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SnackBar(
             content: Text(
               enable
-                  ? 'تم تفعيل قفل التطبيق بالبصمة ورمز الهاتف بنجاح'
-                  : 'تم إلغاء قفل التطبيق',
+                  ? localizations.appLockEnabled
+                  : localizations.appLockDisabled,
             ),
-            backgroundColor: AppColors.success,
           ),
         );
       }
-    } else if (result == BiometricAuthResult.lockedOut) {
-      // Handled by lockout sign-out
-    } else {
+    } else if (result != BiometricAuthResult.lockedOut) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('فشلت المصادقة. لم يتم تغيير إعداد القفل'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(localizations.appLockFailed)));
       }
     }
   }
@@ -87,21 +86,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await getIt<SyncQueueProcessor>().syncNow();
       if (mounted) {
-        ref.read(settingsNotifierProvider.notifier).updateSyncTime(DateTime.now());
+        ref
+            .read(settingsNotifierProvider.notifier)
+            .updateSyncTime(DateTime.now());
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.syncSuccess),
-            backgroundColor: AppColors.success,
-          ),
+          SnackBar(content: Text(AppLocalizations.of(context)!.syncSuccess)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(AppLocalizations.of(context)!.errorGeneric),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text(AppLocalizations.of(context)!.errorGeneric)),
         );
       }
     } finally {
@@ -113,33 +108,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _handleImportBackup() async {
     final localizations = AppLocalizations.of(context)!;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(localizations.importBackupTitle),
-        content: Text(localizations.importBackupConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(localizations.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(localizations.restore, style: const TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
+    final confirm = await confirmDestructive(
+      context,
+      title: localizations.importBackupTitle,
+      message: localizations.importBackupConfirm,
+      confirmLabel: localizations.restore,
+      icon: Icons.restore_rounded,
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       try {
         final success = await BackupRestoreService.importBackup();
         if (success && mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(localizations.importBackupSuccess),
-              backgroundColor: AppColors.success,
-            ),
+            SnackBar(content: Text(localizations.importBackupSuccess)),
           );
         }
       } catch (e) {
@@ -147,7 +129,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(localizations.importBackupFailed(e.toString())),
-              backgroundColor: AppColors.error,
             ),
           );
         }
@@ -162,8 +143,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context)!.exportBackupFailed(e.toString())),
-            backgroundColor: AppColors.error,
+            content: Text(
+              AppLocalizations.of(context)!.exportBackupFailed(e.toString()),
+            ),
           ),
         );
       }
@@ -172,366 +154,308 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _handleSignOut() async {
     final localizations = AppLocalizations.of(context)!;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(localizations.signOut),
-        content: Text(localizations.signOutConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(localizations.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(localizations.signOut, style: const TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
+    final confirm = await confirmDestructive(
+      context,
+      title: localizations.signOut,
+      message: localizations.signOutConfirm,
+      confirmLabel: localizations.signOut,
+      icon: Icons.logout_rounded,
     );
 
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       await ref.read(authProvider.notifier).signOut();
     }
   }
 
-  void _showPicker(Widget pickerSheet) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) => pickerSheet,
-    );
+  void _showPicker(Widget sheet) {
+    showAppSheet<void>(context, builder: (_) => sheet);
   }
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context)!;
+    final p = context.kam;
     final settings = ref.watch(settingsNotifierProvider);
-    final authState = ref.watch(authProvider);
-    final user = authState.valueOrNull;
-    final reportsState = ref.watch(reportsStateProvider);
+    final user = ref.watch(authProvider).valueOrNull;
+    final photoUrl = user?.photoUrl;
+    final lastSynced = settings.lastSyncedAt;
 
-    // Format Theme name
-    final themeLabel = switch (settings.themeMode) {
-      AppThemeMode.light => localizations.light,
-      AppThemeMode.dark => localizations.dark,
-      AppThemeMode.system => localizations.system,
-    };
-
-    // Format Language name
-    final langLabel = switch (settings.language) {
-      AppLanguage.arabic => localizations.arabic,
-      AppLanguage.english => localizations.english,
-    };
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(localizations.settings),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenPadding,
+          AppSpacing.lg,
+          AppSpacing.screenPadding,
+          AppSpacing.navBarClearance,
+        ),
+        children: [
+          Text(
+            l10n.settings,
+            style: AppTextStyles.displaySmall.copyWith(color: p.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          AppCard(
+            strong: true,
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: p.surface2,
+                  foregroundImage: photoUrl != null && photoUrl.isNotEmpty
+                      ? CachedNetworkImageProvider(photoUrl)
+                      : null,
+                  child: Icon(Icons.person_rounded, color: p.textSecondary),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.displayName ?? l10n.guestUser,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.titleLarge.copyWith(
+                          color: p.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        user?.email ?? l10n.anonymousSignIn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SectionLabel(l10n.settingsPreferences),
+          _SettingsGroup(
             children: [
-              // ── User Header Card ──────────────────────────────────────────
-              AppCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                      backgroundImage: user?.photoUrl != null && user!.photoUrl!.isNotEmpty
-                          ? NetworkImage(user.photoUrl!)
-                          : null,
-                      child: user?.photoUrl == null || user!.photoUrl!.isEmpty
-                          ? Icon(
-                              Icons.person_rounded,
-                              color: Theme.of(context).colorScheme.onPrimaryContainer,
-                              size: 28,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-
-                    // Name / Email
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.displayName ?? localizations.guestUser,
-                            style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            user?.email ?? localizations.anonymousSignIn,
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-
-                    // Premium Upgrade Chip
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs2,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.amber, width: 1.2),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        localizations.upgradeToPremium,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: Colors.amber,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
+              _SettingsRow(
+                icon: Icons.payments_outlined,
+                title: l10n.defaultCurrency,
+                value: settings.currency,
+                onTap: () => _showPicker(const CurrencyPickerSheet()),
+              ),
+              _SettingsRow(
+                icon: Icons.translate_rounded,
+                title: l10n.appLanguage,
+                value: switch (settings.language) {
+                  AppLanguage.arabic => l10n.arabic,
+                  AppLanguage.english => l10n.english,
+                },
+                onTap: () => _showPicker(const LanguagePickerSheet()),
+              ),
+              _SettingsRow(
+                icon: Icons.calendar_month_outlined,
+                title: l10n.firstDayOfMonth,
+                value: l10n.dayOfMonth(settings.firstDayOfMonth),
+                onTap: () => _showPicker(const FirstDayPickerSheet()),
+              ),
+              _SettingsRow(
+                icon: Icons.category_outlined,
+                title: l10n.manageCategories,
+                onTap: () => context.push(AppRoutes.categories),
+              ),
+              _SettingsRow(
+                icon: Icons.sms_outlined,
+                title: l10n.smsTracking,
+                subtitle: l10n.smsTrackingDesc,
+                onTap: () => context.push(AppRoutes.smsSettings),
+              ),
+              _SettingsRow(
+                icon: Icons.fingerprint_rounded,
+                title: l10n.appLock,
+                subtitle: l10n.appLockDesc,
+                trailing: Switch(
+                  value: _isBiometricEnabled,
+                  onChanged: _handleToggleBiometric,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl2),
-
-              // ── Preferences Section ────────────────────────────────────────
-              _buildSectionTitle(context, localizations.settingsPreferences),
-              const SizedBox(height: AppSpacing.sm),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.defaultCurrency,
-                      value: settings.currency,
-                      icon: Icons.monetization_on_outlined,
-                      onTap: () => _showPicker(const CurrencyPickerSheet()),
-                    ),
-                    const Divider(height: 1),
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.appTheme,
-                      value: themeLabel,
-                      icon: Icons.palette_outlined,
-                      onTap: () => _showPicker(const ThemePickerSheet()),
-                    ),
-                    const Divider(height: 1),
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.appLanguage,
-                      value: langLabel,
-                      icon: Icons.language_outlined,
-                      onTap: () => _showPicker(const LanguagePickerSheet()),
-                    ),
-                    const Divider(height: 1),
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.firstDayOfMonth,
-                      value: '${localizations.day} ${settings.firstDayOfMonth}',
-                      icon: Icons.calendar_month_outlined,
-                      onTap: () => _showPicker(const FirstDayPickerSheet()),
-                    ),
-                    const Divider(height: 1),
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.manageCategories,
-                      value: '${localizations.categoriesExpense} / ${localizations.categoriesIncome}',
-                      icon: Icons.category_outlined,
-                      onTap: () => context.push(AppRoutes.categories),
-                    ),
-                    const Divider(height: 1),
-                    _buildSettingsTile(
-                      context,
-                      title: 'الرسائل البنكية (SMS)',
-                      value: 'رصد المصروفات واستيراد رسائل البنك',
-                      icon: Icons.sms_outlined,
-                      onTap: () => context.push(AppRoutes.smsSettings),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.fingerprint_rounded,
-                        color: _isBiometricEnabled
-                            ? AppColors.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      title: const Text('قفل التطبيق (بصمة / رمز الهاتف)'),
-                      subtitle: Text(
-                        _isBiometricEnabled
-                            ? 'مفعّل - يطلب البصمة أو رمز مرور الهاتف عند الفتح'
-                            : 'معطّل',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      trailing: Switch.adaptive(
-                        value: _isBiometricEnabled,
-                        activeTrackColor: AppColors.primary,
-                        onChanged: _handleToggleBiometric,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl2),
-
-              // ── Data & Sync Section ────────────────────────────────────────
-              _buildSectionTitle(context, localizations.settingsDataSync),
-              const SizedBox(height: AppSpacing.sm),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    // Sync Now
-                    ListTile(
-                      leading: Icon(
-                        Icons.sync_rounded,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      title: Text(localizations.syncNowTitle),
-                      subtitle: Text(
-                        settings.lastSyncedAt != null
-                            ? localizations.lastSynced('${settings.lastSyncedAt!.hour}:${settings.lastSyncedAt!.minute.toString().padLeft(2, '0')}')
-                            : localizations.neverSynced,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      trailing: _isSyncing
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : null,
-                      onTap: _isSyncing ? null : _handleSync,
-                    ),
-                    const Divider(height: 1),
-
-                    // Export Report
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.exportReports,
-                      value: 'PDF / Excel / CSV',
-                      icon: Icons.ios_share_rounded,
-                      onTap: () {
-                        showModalBottomSheet(
-                          context: context,
-                          backgroundColor: Colors.transparent,
-                          isScrollControlled: true,
-                          builder: (context) => ExportBottomSheet(
-                            transactions: reportsState.transactions,
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1),
-
-                    // Export JSON Backup
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.exportJsonBackup,
-                      value: localizations.saveBackupFile,
-                      icon: Icons.cloud_download_outlined,
-                      onTap: _handleExportBackup,
-                    ),
-                    const Divider(height: 1),
-
-                    // Import JSON Backup
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.importJsonBackup,
-                      value: localizations.restoreFromBackupFile,
-                      icon: Icons.cloud_upload_outlined,
-                      onTap: _handleImportBackup,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl2),
-
-              // ── About Application Section ──────────────────────────────────
-              _buildSectionTitle(context, localizations.settingsAbout),
-              const SizedBox(height: AppSpacing.sm),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    _buildSettingsTile(
-                      context,
-                      title: localizations.appVersion,
-                      value: '1.0.0',
-                      icon: Icons.info_outline_rounded,
-                      onTap: () {
-                        showAboutDialog(
-                          context: context,
-                          applicationName: localizations.appName,
-                          applicationVersion: '1.0.0',
-                          applicationLegalese: 'Copyright © 2026',
-                        );
-                      },
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.logout_rounded, color: AppColors.error),
-                      title: Text(
-                        localizations.signOut,
-                        style: const TextStyle(
-                          color: AppColors.error,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      onTap: _handleSignOut,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl3),
             ],
           ),
-        ),
+          SectionLabel(l10n.appearance),
+          const AppearanceSection(),
+          SectionLabel(l10n.settingsDataSync),
+          _SettingsGroup(
+            children: [
+              _SettingsRow(
+                icon: Icons.sync_rounded,
+                title: l10n.syncNowTitle,
+                subtitle: lastSynced == null
+                    ? l10n.neverSynced
+                    : l10n.lastSynced(
+                        DateFormatter.formatTime(
+                          lastSynced,
+                          locale: Localizations.localeOf(context).languageCode,
+                        ),
+                      ),
+                trailing: _isSyncing
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+                onTap: _isSyncing ? null : _handleSync,
+              ),
+              _SettingsRow(
+                icon: Icons.ios_share_rounded,
+                title: l10n.exportReports,
+                value: 'PDF · Excel · CSV',
+                onTap: () => _showPicker(
+                  ExportBottomSheet(
+                    transactions: ref.read(reportsStateProvider).transactions,
+                  ),
+                ),
+              ),
+              _SettingsRow(
+                icon: Icons.file_download_outlined,
+                title: l10n.exportJsonBackup,
+                subtitle: l10n.saveBackupFile,
+                onTap: _handleExportBackup,
+              ),
+              _SettingsRow(
+                icon: Icons.file_upload_outlined,
+                title: l10n.importJsonBackup,
+                subtitle: l10n.restoreFromBackupFile,
+                onTap: _handleImportBackup,
+              ),
+            ],
+          ),
+          SectionLabel(l10n.settingsAbout),
+          _SettingsGroup(
+            children: [
+              _SettingsRow(
+                icon: Icons.info_outline_rounded,
+                title: l10n.appVersion,
+                value: '1.0.0',
+              ),
+              _SettingsRow(
+                icon: Icons.logout_rounded,
+                title: l10n.signOut,
+                color: p.expense,
+                onTap: _handleSignOut,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: Text(
-        title,
-        style: AppTextStyles.titleSmall.copyWith(
-          fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                indent: 56,
+                endIndent: AppSpacing.lg,
+                color: context.kam.divider,
+              ),
+            children[i],
+          ],
+        ],
       ),
     );
   }
+}
 
-  Widget _buildSettingsTile(
-    BuildContext context, {
-    required String title,
-    required String value,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
-      title: Text(title),
-      subtitle: Text(
-        value,
-        style: AppTextStyles.labelSmall.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.value,
+    this.trailing,
+    this.color,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  /// Current choice, shown at the trailing edge.
+  final String? value;
+  final Widget? trailing;
+  final Color? color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.kam;
+    return InkWell(
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: 14,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: color ?? p.textSecondary),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: color ?? p.textPrimary,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: p.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (value != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                value!,
+                style: AppTextStyles.labelLarge.copyWith(
+                  color: p.textSecondary,
+                ),
+              ),
+            ],
+            if (trailing != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              trailing!,
+            ] else if (onTap != null && color == null) ...[
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                size: 20,
+                color: p.textMuted,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

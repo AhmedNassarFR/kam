@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
@@ -10,7 +11,6 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../widgets/app_shell.dart';
 
-/// Route name constants.
 abstract final class AppRoutes {
   static const String home = '/';
   static const String login = '/login';
@@ -23,65 +23,51 @@ abstract final class AppRoutes {
   static const String smsSettings = '/sms-settings';
 }
 
-/// Exposes the GoRouter instance reactive to Auth state.
 final routerProvider = Provider<GoRouter>((ref) {
-  // Listen to Auth State changes for reactivity
-  final authState = ref.watch(authProvider);
+  // One router for the app's lifetime: auth changes re-run redirect instead
+  // of rebuilding it, which would throw away the navigation stack.
+  final authChanges = ValueNotifier(0);
+  ref.listen(authProvider, (_, _) => authChanges.value++);
+  ref.onDispose(authChanges.dispose);
 
   return GoRouter(
     initialLocation: AppRoutes.home,
-    debugLogDiagnostics: false,
+    refreshListenable: authChanges,
     redirect: (context, state) {
-      final user = authState.valueOrNull;
-      final isLoggingIn = state.uri.path == AppRoutes.login;
+      final auth = ref.read(authProvider);
+      final atLogin = state.uri.path == AppRoutes.login;
 
-      // If user is not authenticated, redirect them to the Login screen
-      if (user == null) {
-        // Allow loading indicator/splash if auth state is loading, otherwise go to login
-        if (authState.isLoading) return null;
-        return AppRoutes.login;
+      if (auth.valueOrNull == null) {
+        if (auth.isLoading) return null;
+        return atLogin ? null : AppRoutes.login;
       }
-
-      // If authenticated and on Login, redirect to Home
-      if (isLoggingIn) {
-        return AppRoutes.home;
-      }
-
-      return null;
+      return atLogin ? AppRoutes.home : null;
     },
     routes: [
-      // ── Login screen (outside shell) ───────────────────────────────
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
       ),
-
-      // ── Shell: Bottom Navigation ──────────────────────────────────────────
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),
         routes: [
           GoRoute(
             path: AppRoutes.home,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: HomeScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: HomeScreen()),
           ),
           GoRoute(
             path: AppRoutes.reports,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: ReportsScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: ReportsScreen()),
           ),
           GoRoute(
             path: AppRoutes.settings,
-            pageBuilder: (context, state) => const NoTransitionPage(
-              child: SettingsScreen(),
-            ),
+            pageBuilder: (context, state) =>
+                const NoTransitionPage(child: SettingsScreen()),
           ),
         ],
       ),
-
-      // ── Full-screen routes (outside shell) ───────────────────────────────
       GoRoute(
         path: AppRoutes.addExpense,
         builder: (context, state) =>
@@ -94,13 +80,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.editTransaction,
-        builder: (context, state) {
-          final transactionId = state.extra as String?;
-          return TransactionFormScreen(
-            isExpense: true,
-            transactionId: transactionId,
-          );
-        },
+        builder: (context, state) => TransactionFormScreen(
+          isExpense: true,
+          transactionId: state.extra as String?,
+        ),
       ),
       GoRoute(
         path: AppRoutes.categories,

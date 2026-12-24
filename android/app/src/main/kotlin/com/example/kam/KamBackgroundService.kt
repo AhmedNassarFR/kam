@@ -1,295 +1,168 @@
 package com.example.kam
 
-import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.SystemClock
 import android.provider.Telephony
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
+/**
+ * Keeps the process alive and watches the SMS inbox, for phones that hold back the
+ * SMS broadcast from apps they consider idle. The manifest receiver still does the
+ * main work; this is the second line.
+ *
+ * Runs as a special-use foreground service: data-sync services are stopped by the
+ * system after six hours and cannot be started at boot on Android 15.
+ */
 class KamBackgroundService : Service() {
     companion object {
         private const val TAG = "KamBgService"
-        const val NOTIFICATION_ID = 1001
-        const val ACTION_START = "ACTION_START_KAM_SERVICE"
-        const val ACTION_STOP = "ACTION_STOP_KAM_SERVICE"
+        private const val NOTIFICATION_ID = 1001
+        private const val RESTART_REQUEST = 1002
+        private const val RESTART_DELAY_MS = 2_000L
 
-        var isRunning: Boolean = false
+        @Volatile
+        var isRunning = false
             private set
 
-        fun isServiceRunning(context: Context): Boolean {
-            if (isRunning) return true
+        fun start(context: Context) {
             try {
-                val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                manager?.let {
-                    @Suppress("DEPRECATION")
-                    for (service in it.getRunningServices(Int.MAX_VALUE)) {
-                        if (KamBackgroundService::class.java.name == service.service.className) {
-                            isRunning = true
-                            return true
-                        }
-                    }
-                }
+                ContextCompat.startForegroundService(context, Intent(context, KamBackgroundService::class.java))
             } catch (e: Exception) {
-                Log.e(TAG, "Error checking running services", e)
-            }
-            return isRunning
-        }
-
-        fun startService(context: Context) {
-            try {
-                val intent = Intent(context, KamBackgroundService::class.java).apply {
-                    action = ACTION_START
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting service", e)
+                // Refused when the app is in the background without a battery exemption.
+                Log.w(TAG, "Start refused: ${e.message}")
             }
         }
 
-        fun stopService(context: Context) {
-            try {
-                val intent = Intent(context, KamBackgroundService::class.java).apply {
-                    action = ACTION_STOP
-                }
-                context.stopService(intent)
-            } catch (e: Exception) {
-                Log.e(TAG, "Error stopping service", e)
-            }
+        fun stop(context: Context) {
+            context.stopService(Intent(context, KamBackgroundService::class.java))
+        }
+
+        fun startIfEnabled(context: Context) {
+            if (!isRunning && KamSettings.read(context).tracksInBackground) start(context)
         }
     }
 
-    private var smsReceiver: BroadcastReceiver? = null
-    private var smsObserver: ContentObserver? = null
-    private var lastCheckedSmsDate: Long = System.currentTimeMillis() - 60000
+    private var inboxThread: HandlerThread? = null
+    private var inboxObserver: ContentObserver? = null
+    private var lastSeenDate = System.currentTimeMillis()
 
     override fun onCreate() {
         super.onCreate()
-        NotificationHelper.createNotificationChannels(this)
-        registerSmsListeners()
+        val thread = HandlerThread("kam-inbox").also { it.start() }
+        val observer = object : ContentObserver(Handler(thread.looper)) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) = readNewInboxMessages()
+        }
+        try {
+            contentResolver.registerContentObserver(Telephony.Sms.CONTENT_URI, true, observer)
+            inboxObserver = observer
+        } catch (e: Exception) {
+            Log.w(TAG, "Inbox observer unavailable: ${e.message}")
+        }
+        inboxThread = thread
     }
 
-    private fun registerSmsListeners() {
-        // 1. Dynamic SMS BroadcastReceiver while service is alive
+    private fun readNewInboxMessages() {
         try {
-            if (smsReceiver == null) {
-                smsReceiver = object : BroadcastReceiver() {
-                    override fun onReceive(context: Context, intent: Intent) {
-                        SmsReceiver().onReceive(context, intent)
-                    }
-                }
-                val filter = IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION).apply {
-                    priority = 999
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    registerReceiver(smsReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
-                } else {
-                    registerReceiver(smsReceiver, filter)
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error registering dynamic SMS receiver", e)
-        }
-
-        // 2. ContentObserver on SMS Inbox to catch messages even if broadcast was throttled
-        try {
-            if (smsObserver == null) {
-                smsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-                    override fun onChange(selfChange: Boolean, uri: Uri?) {
-                        super.onChange(selfChange, uri)
-                        checkLatestInboxSms()
-                    }
-                }
-                contentResolver.registerContentObserver(
-                    Telephony.Sms.Inbox.CONTENT_URI,
-                    true,
-                    smsObserver!!
-                )
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error registering SMS content observer", e)
-        }
-    }
-
-    private fun checkLatestInboxSms() {
-        try {
-            val projection = arrayOf(
-                Telephony.Sms._ID,
-                Telephony.Sms.ADDRESS,
-                Telephony.Sms.BODY,
-                Telephony.Sms.DATE
-            )
-            val selection = "${Telephony.Sms.DATE} > ?"
-            val selectionArgs = arrayOf(lastCheckedSmsDate.toString())
-            val sortOrder = "${Telephony.Sms.DATE} DESC LIMIT 5"
-
-            val cursor = contentResolver.query(
+            contentResolver.query(
                 Telephony.Sms.Inbox.CONTENT_URI,
-                projection,
-                selection,
-                selectionArgs,
-                sortOrder
-            )
-
-            cursor?.use {
-                val addressIdx = it.getColumnIndex(Telephony.Sms.ADDRESS)
-                val bodyIdx = it.getColumnIndex(Telephony.Sms.BODY)
-                val dateIdx = it.getColumnIndex(Telephony.Sms.DATE)
-
-                while (it.moveToNext()) {
-                    val address = if (addressIdx != -1) it.getString(addressIdx) ?: "" else ""
-                    val body = if (bodyIdx != -1) it.getString(bodyIdx) ?: "" else ""
-                    val date = if (dateIdx != -1) it.getLong(dateIdx) else System.currentTimeMillis()
-
-                    if (date > lastCheckedSmsDate) {
-                        lastCheckedSmsDate = date
-                    }
-
-                    SmsReceiver.processIncomingMessage(applicationContext, address, body, date)
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                "${Telephony.Sms.DATE} > ?",
+                arrayOf(lastSeenDate.toString()),
+                "${Telephony.Sms.DATE} ASC",
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val date = cursor.getLong(2)
+                    lastSeenDate = maxOf(lastSeenDate, date)
+                    IncomingMessages.onSms(
+                        applicationContext,
+                        cursor.getString(0).orEmpty(),
+                        cursor.getString(1).orEmpty(),
+                        date,
+                    )
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading inbox SMS in observer", e)
+            Log.w(TAG, "Could not read inbox: ${e.message}")
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            isRunning = false
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in stopForeground", e)
-            }
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
-        isRunning = true
-
-        NotificationHelper.createNotificationChannels(this)
-
-        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val lang = prefs.getString("flutter.pref_app_language", "ar") ?: "ar"
-        val isAr = lang.startsWith("ar", ignoreCase = true)
-
-        val title = if (isAr) "كام — المتابعة التلقائية قيد التشغيل" else "KAM — Auto-tracking is running"
-        val content = if (isAr) {
-            "يراقب الرسائل المصرفية الواردة لتسجيل النفقات تلقائياً"
-        } else {
-            "Monitoring bank messages to record transactions automatically"
-        }
-
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(this, NotificationHelper.SERVICE_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(content)
+        TransactionNotifier.createChannels(this)
+        val arabic = KamSettings.read(this).isArabic
+        val notification = NotificationCompat.Builder(this, TransactionNotifier.SERVICE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_kam)
+            .setContentTitle(if (arabic) "كام يتابع رسائل البنك" else "Kam is watching for bank messages")
             .setOngoing(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            )
             .build()
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceCompat.startForeground(
-                    this,
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (e: Throwable) {
-            Log.e(TAG, "startForeground with dataSync failed, trying fallback", e)
-            try {
-                startForeground(NOTIFICATION_ID, notification)
-            } catch (e2: Throwable) {
-                Log.e(TAG, "Fallback startForeground also failed", e2)
-            }
+            isRunning = true
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not enter the foreground", e)
+            stopSelf()
+            return START_NOT_STICKY
         }
-
         return START_STICKY
     }
 
+    // Some phones kill the process when the app is swiped away or the service is
+    // stopped for them; an alarm brings it back.
     override fun onTaskRemoved(rootIntent: Intent?) {
+        scheduleRestart()
         super.onTaskRemoved(rootIntent)
-        // Keep service alive if enabled
-        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val isServiceEnabled = prefs.getBoolean("flutter.pref_background_service_enabled", true)
-        val isSmsEnabled = prefs.getBoolean("flutter.pref_sms_enabled", true)
-        if (isServiceEnabled && isSmsEnabled) {
-            try {
-                val restartIntent = Intent(applicationContext, KamBackgroundService::class.java).apply {
-                    action = ACTION_START
-                }
-                val restartPendingIntent = PendingIntent.getService(
-                    applicationContext,
-                    1002,
-                    restartIntent,
-                    PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-                )
-                val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-                alarmManager?.set(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    SystemClock.elapsedRealtime() + 1500,
-                    restartPendingIntent
-                )
-            } catch (e: Exception) {
-                Log.e(TAG, "Error setting restart alarm", e)
-            }
-        }
     }
 
     override fun onDestroy() {
         isRunning = false
-        try {
-            smsReceiver?.let { unregisterReceiver(it) }
-            smsReceiver = null
-        } catch (_: Exception) {}
-
-        try {
-            smsObserver?.let { contentResolver.unregisterContentObserver(it) }
-            smsObserver = null
-        } catch (_: Exception) {}
-
+        inboxObserver?.let(contentResolver::unregisterContentObserver)
+        inboxThread?.quitSafely()
+        scheduleRestart()
         super.onDestroy()
+    }
+
+    private fun scheduleRestart() {
+        if (!KamSettings.read(this).tracksInBackground) return
+        val intent = Intent(applicationContext, KamBackgroundService::class.java)
+        val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+        val restart = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(applicationContext, RESTART_REQUEST, intent, flags)
+        } else {
+            PendingIntent.getService(applicationContext, RESTART_REQUEST, intent, flags)
+        }
+        getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + RESTART_DELAY_MS,
+            restart,
+        )
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -34,15 +34,17 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
     // 2. Get the current user synchronously (if already signed in from a
     //    persisted session) and apply it immediately — but only if the stream
     //    hasn't already emitted a non-null value first.
-    _authRepository.currentUser.then((user) {
-      if (mounted && user != null && state.valueOrNull == null) {
-        state = AsyncValue.data(user);
-      }
-    }).catchError((err, stack) {
-      if (mounted && state.valueOrNull == null) {
-        state = AsyncValue.error(err, stack as StackTrace);
-      }
-    });
+    _authRepository.currentUser
+        .then((user) {
+          if (mounted && user != null && state.valueOrNull == null) {
+            state = AsyncValue.data(user);
+          }
+        })
+        .catchError((err, stack) {
+          if (mounted && state.valueOrNull == null) {
+            state = AsyncValue.error(err, stack as StackTrace);
+          }
+        });
   }
 
   /// Trigger Google Sign-In flow.
@@ -85,5 +87,5 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserModel?>> {
 /// Provider for [AuthNotifier] state.
 final authProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<UserModel?>>((ref) {
-  return AuthNotifier(getIt<IAuthRepository>());
-});
+      return AuthNotifier(getIt<IAuthRepository>());
+    });

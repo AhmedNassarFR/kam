@@ -2,21 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../core/router/app_router.dart';
-import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../core/di/injection.dart';
-import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/constants/app_enums.dart';
-import '../../../../core/theme/text_styles.dart';
-import '../../../../core/theme/radius.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/theme/text_styles.dart';
+import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/app_sheet.dart';
+import '../../../../core/widgets/app_states.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../l10n/generated/app_localizations.dart';
 import '../../data/models/category_model.dart';
 import '../../domain/repositories/i_category_repository.dart';
+import '../category_actions.dart';
 import '../providers/categories_provider.dart';
+import 'category_display.dart';
 
-/// Bottom sheet picker to select a category with search and management support.
+/// Pick a category from a searchable grid. Tapping one selects it and closes.
 class CategoryPickerSheet extends ConsumerStatefulWidget {
   const CategoryPickerSheet({
     super.key,
@@ -30,18 +35,13 @@ class CategoryPickerSheet extends ConsumerStatefulWidget {
   final ValueChanged<CategoryModel> onSelected;
 
   @override
-  ConsumerState<CategoryPickerSheet> createState() => _CategoryPickerSheetState();
+  ConsumerState<CategoryPickerSheet> createState() =>
+      _CategoryPickerSheetState();
 }
 
 class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet> {
-  late final TextEditingController _searchController;
-  String _searchQuery = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController = TextEditingController();
-  }
+  final _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
@@ -51,259 +51,178 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
-    final categoriesAsync = widget.kind == CategoryKind.expense
-        ? ref.watch(expenseCategoriesProvider)
-        : ref.watch(incomeCategoriesProvider);
+    final l10n = AppLocalizations.of(context)!;
+    final p = context.kam;
+    final categoriesAsync = ref.watch(
+      widget.kind.isExpense
+          ? expenseCategoriesProvider
+          : incomeCategoriesProvider,
+    );
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.82,
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.md),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: AppRadius.bottomSheet,
-      ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Header Bar ───────────────────────────────────────────────
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-                Text(
-                  localizations.selectCategoryTitle,
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    context.push(AppRoutes.categories);
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 18),
-                  label: Text(
-                    localizations.manageCategories,
-                    style: AppTextStyles.labelSmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-
-            // ── Search Bar ───────────────────────────────────────────────
-            TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
-              textDirection: TextDirection.rtl,
-              decoration: InputDecoration(
-                hintText: localizations.searchHint,
-                hintTextDirection: TextDirection.rtl,
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-                border: OutlineInputBorder(
-                  borderRadius: AppRadius.card,
-                  borderSide: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.card,
-                  borderSide: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: AppSheet(
+        title: l10n.selectCategoryTitle,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            children: [
+              TextField(
+                controller: _searchController,
+                onChanged: (value) =>
+                    setState(() => _query = value.trim().toLowerCase()),
+                decoration: InputDecoration(
+                  hintText: l10n.searchHint,
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.md,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.md),
+              Expanded(
+                child: categoriesAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) =>
+                      Center(child: Text(l10n.errorLoadingCategories(err))),
+                  data: (categories) {
+                    final matches = _query.isEmpty
+                        ? categories
+                        : categories
+                              .where(
+                                (c) =>
+                                    c.nameAr.toLowerCase().contains(_query) ||
+                                    c.name.toLowerCase().contains(_query),
+                              )
+                              .toList();
 
-            // ── Scrollable Categories Grid ───────────────────────────────
-            Expanded(
-              child: categoriesAsync.when(
-                data: (categories) {
-                  final filtered = categories.where((cat) {
-                    if (_searchQuery.isEmpty) return true;
-                    return cat.nameAr.toLowerCase().contains(_searchQuery) ||
-                        cat.name.toLowerCase().contains(_searchQuery);
-                  }).toList();
+                    if (matches.isEmpty) {
+                      return AppEmptyState(
+                        icon: Icons.category_outlined,
+                        title: l10n.noCategoriesYet,
+                      );
+                    }
 
-                  if (filtered.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.category_outlined,
-                            size: 48,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                    return GridView.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 4,
+                            crossAxisSpacing: AppSpacing.sm,
+                            mainAxisSpacing: AppSpacing.sm,
+                            childAspectRatio: 0.82,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            localizations.noMatchingTransactions,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-
-                  return GridView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 4,
-                      crossAxisSpacing: AppSpacing.sm,
-                      mainAxisSpacing: AppSpacing.sm,
-                      childAspectRatio: 0.82,
-                    ),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final cat = filtered[index];
-                      final isSelected = cat.id == widget.selectedCategoryId;
-                      final catColor = Color(cat.colorValue);
-                      final iconData = IconResolver.fromCodePointString(cat.icon);
-
-                      return InkWell(
-                        onTap: () {
-                          widget.onSelected(cat);
-                          Navigator.pop(context);
-                        },
-                        borderRadius: AppRadius.card,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? catColor.withValues(alpha: 0.15)
-                                : Theme.of(context).colorScheme.surfaceContainerLow.withValues(alpha: 0.4),
-                            borderRadius: AppRadius.card,
-                            border: Border.all(
-                              color: isSelected ? catColor : Colors.transparent,
-                              width: isSelected ? 2.0 : 1.0,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: catColor.withValues(alpha: 0.15),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      iconData,
-                                      color: catColor,
-                                      size: 22,
-                                    ),
-                                  ),
-                                  if (isSelected)
-                                    Positioned(
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(2),
-                                        decoration: BoxDecoration(
-                                          color: catColor,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.check,
-                                          size: 10,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) {
+                        final category = matches[index];
+                        final selected =
+                            category.id == widget.selectedCategoryId;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () {
+                            widget.onSelected(category);
+                            Navigator.pop(context);
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: selected ? p.surface2 : Colors.transparent,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: selected
+                                    ? p.textPrimary
+                                    : Colors.transparent,
+                                width: 1.5,
                               ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                child: Text(
-                                  cat.nameAr,
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                    color: isSelected
-                                        ? catColor
-                                        : Theme.of(context).colorScheme.onSurface,
-                                  ),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                CategoryAvatar(
+                                  icon: category.icon,
+                                  colorValue: category.colorValue,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  category.label(context),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: p.textPrimary,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  );
-                },
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                error: (err, _) => Center(
-                  child: Text(localizations.errorLoadingCategories(err)),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // ── Action Buttons ───────────────────────────────────────────
-            AppButton(
-              label: localizations.addNewCategory,
-              variant: AppButtonVariant.secondary,
-              icon: Icons.add,
-              onPressed: () {
-                Navigator.pop(context);
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) => CategoryEditorSheet(kind: widget.kind),
-                );
-              },
-            ),
-          ],
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: l10n.addNewCategory,
+                      icon: Icons.add_rounded,
+                      variant: AppButtonVariant.secondary,
+                      onPressed: () {
+                        // The sheet's own context dies with the pop.
+                        final navigator = Navigator.of(context);
+                        navigator.pop();
+                        showAppSheet<void>(
+                          navigator.context,
+                          builder: (_) =>
+                              CategoryEditorSheet(kind: widget.kind),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AppIconButton(
+                    icon: Icons.tune_rounded,
+                    tooltip: l10n.manageCategories,
+                    size: 52,
+                    onPressed: () {
+                      final router = GoRouter.of(context);
+                      Navigator.pop(context);
+                      router.push(AppRoutes.categories);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Sheet to create/edit a category.
+/// Create or edit a category. The check in the header and the button at the
+/// bottom both save; they unlock once the category has a name.
 class CategoryEditorSheet extends StatefulWidget {
-  const CategoryEditorSheet({
-    super.key,
-    required this.kind,
-    this.category,
-  });
+  const CategoryEditorSheet({super.key, required this.kind, this.category});
 
   final CategoryKind kind;
   final CategoryModel? category;
@@ -313,27 +232,8 @@ class CategoryEditorSheet extends StatefulWidget {
 }
 
 class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _nameEnController;
-
-  final List<int> _colors = [
-    0xFF00C896,
-    0xFFFF5F7E,
-    0xFFFFB443,
-    0xFF6C63FF,
-    0xFF00D4AA,
-    0xFF4DA6FF,
-    0xFF9B5DE5,
-    0xFFF15BB5,
-    0xFFA0522D,
-    0xFF8A94A6,
-  ];
-
-  late int _selectedColor;
-  late IconData _selectedIcon;
-
-  final List<IconData> _icons = [
+  // Every icon here has an entry in IconResolver, which release builds need.
+  static const _icons = [
     Icons.shopping_cart,
     Icons.restaurant,
     Icons.coffee,
@@ -358,222 +258,188 @@ class _CategoryEditorSheetState extends State<CategoryEditorSheet> {
     Icons.business,
     Icons.trending_up,
     Icons.card_giftcard,
+    Icons.savings,
+    Icons.pets,
+    Icons.fitness_center,
+    Icons.sports_soccer,
+    Icons.family_restroom,
+    Icons.more_horiz,
   ];
 
-  @override
-  void initState() {
-    super.initState();
-    final cat = widget.category;
-    _nameController = TextEditingController(text: cat?.nameAr ?? '');
-    _nameEnController = TextEditingController(text: cat?.name ?? '');
+  late final _nameArController = TextEditingController(
+    text: widget.category?.nameAr ?? '',
+  );
+  late final _nameEnController = TextEditingController(
+    text: widget.category?.name ?? '',
+  );
+  late int _color =
+      widget.category?.colorValue ?? AppColors.categoryPalette.first.toARGB32();
+  late IconData _icon = widget.category == null
+      ? _icons.first
+      : IconResolver.fromCodePointString(widget.category!.icon);
+  bool _saving = false;
 
-    _selectedColor = cat?.colorValue ?? _colors.first;
-
-    if (cat != null) {
-      _selectedIcon = IconResolver.fromCodePointString(cat.icon);
-    } else {
-      _selectedIcon = _icons.first;
-    }
-  }
+  bool get _hasName =>
+      _nameArController.text.trim().isNotEmpty ||
+      _nameEnController.text.trim().isNotEmpty;
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _nameArController.dispose();
     _nameEnController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveCategory() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _save() async {
+    if (_saving || !_hasName) return;
+    setState(() => _saving = true);
 
-    final repository = getIt<ICategoryRepository>();
-    final allCats = await repository.getAll();
+    // One name is enough; the other language shows the same text.
+    final nameAr = _nameArController.text.trim();
+    final nameEn = _nameEnController.text.trim();
+    final existing = widget.category;
 
-    final catId = widget.category?.id ?? const Uuid().v4();
-    final newCat = CategoryModel(
-      id: catId,
-      name: _nameEnController.text.trim(),
-      nameAr: _nameController.text.trim(),
-      colorValue: _selectedColor,
-      icon: _selectedIcon.codePoint.toString(),
+    final category = CategoryModel(
+      id: existing?.id ?? const Uuid().v4(),
+      name: nameEn.isEmpty ? nameAr : nameEn,
+      nameAr: nameAr.isEmpty ? nameEn : nameAr,
+      colorValue: _color,
+      icon: _icon.codePoint.toString(),
       kind: widget.kind,
-      isDefault: false,
-      sortOrder: widget.category?.sortOrder ?? allCats.length,
+      isDefault: existing?.isDefault ?? false,
+      sortOrder:
+          existing?.sortOrder ??
+          (await getIt<ICategoryRepository>().getAll()).length,
       updatedAt: DateTime.now(),
     );
+    await saveCategory(category, isNew: existing == null);
 
-    if (widget.category != null) {
-      await repository.update(newCat);
-    } else {
-      await repository.create(newCat);
-    }
+    if (mounted) Navigator.pop(context);
+  }
 
-    if (mounted) {
-      Navigator.pop(context);
-    }
+  Future<void> _delete() async {
+    final navigator = Navigator.of(context);
+    final deleted = await deleteCategoryWithUndo(context, widget.category!);
+    if (deleted) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: AppRadius.bottomSheet,
+    final l10n = AppLocalizations.of(context)!;
+    final p = context.kam;
+    final existing = widget.category;
+    final selectedColor = Color(_color);
+    final onSave = _hasName && !_saving ? _save : null;
+
+    return AppSheet(
+      title: existing == null ? l10n.newCategory : l10n.editCategory,
+      hasConfirm: true,
+      onConfirm: onSave,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
         ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Text(
-                      widget.category != null ? localizations.editCategory : localizations.newCategory,
-                      style: AppTextStyles.headlineSmall.copyWith(
-                        fontWeight: FontWeight.bold,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppTextField(
+              controller: _nameArController,
+              label: l10n.categoryNameAr,
+              textDirection: TextDirection.rtl,
+              textInputAction: TextInputAction.next,
+              autofocus: existing == null,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              controller: _nameEnController,
+              label: l10n.categoryNameEn,
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+            ),
+            SectionLabel(l10n.selectColor),
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: AppColors.categoryPalette.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.md),
+                itemBuilder: (context, index) {
+                  final color = AppColors.categoryPalette[index];
+                  final selected = color.toARGB32() == _color;
+                  return GestureDetector(
+                    onTap: () => setState(() => _color = color.toARGB32()),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: selected ? p.textPrimary : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-
-                AppTextField(
-                  controller: _nameController,
-                  label: localizations.categoryNameAr,
-                  hint: 'مثال: مشتريات البقالة',
-                  textInputAction: TextInputAction.next,
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return localizations.enterAmount;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                AppTextField(
-                  controller: _nameEnController,
-                  label: localizations.categoryNameEn,
-                  hint: 'Example: Groceries',
-                  textInputAction: TextInputAction.done,
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return localizations.enterAmount;
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.xl),
-
-                Text(
-                  localizations.selectColor,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 48,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _colors.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(width: AppSpacing.md),
-                    itemBuilder: (context, index) {
-                      final colorVal = _colors[index];
-                      final isSelected = _selectedColor == colorVal;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedColor = colorVal),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: Color(colorVal),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : Colors.transparent,
-                              width: 2.5,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-
-                Text(
-                  localizations.selectIcon,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 120,
-                  child: GridView.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 6,
-                      crossAxisSpacing: AppSpacing.sm,
-                      mainAxisSpacing: AppSpacing.sm,
+                  );
+                },
+              ),
+            ),
+            SectionLabel(l10n.selectIcon),
+            GridView.count(
+              crossAxisCount: 6,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: AppSpacing.sm,
+              crossAxisSpacing: AppSpacing.sm,
+              children: [
+                for (final icon in _icons)
+                  GestureDetector(
+                    onTap: () => setState(() => _icon = icon),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: icon == _icon
+                            ? selectedColor.withValues(alpha: 0.16)
+                            : Colors.transparent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 22,
+                        color: icon == _icon ? selectedColor : p.textSecondary,
+                      ),
                     ),
-                    itemCount: _icons.length,
-                    itemBuilder: (context, index) {
-                      final icon = _icons[index];
-                      final isSelected = _selectedIcon == icon;
-                      final selectedCol = Color(_selectedColor);
-
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedIcon = icon),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? selectedCol.withValues(alpha: 0.15)
-                                : Colors.transparent,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected ? selectedCol : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Icon(
-                            icon,
-                            color: isSelected
-                                ? selectedCol
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                            size: 24,
-                          ),
-                        ),
-                      );
-                    },
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xl2),
-
-                AppButton(
-                  label: localizations.saveCategory,
-                  onPressed: _saveCategory,
-                ),
               ],
             ),
-          ),
+            const SizedBox(height: AppSpacing.xl2),
+            AppButton(
+              label: l10n.saveCategory,
+              isLoading: _saving,
+              onPressed: _hasName ? _save : null,
+            ),
+            if (existing != null && !existing.isDefault) ...[
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                label: l10n.delete,
+                icon: Icons.delete_outline_rounded,
+                variant: AppButtonVariant.danger,
+                onPressed: _delete,
+              ),
+            ],
+          ],
         ),
       ),
     );

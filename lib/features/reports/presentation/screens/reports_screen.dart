@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
-import '../../../../core/theme/radius.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/utils/icon_resolver.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_text_field.dart';
-import '../../../../core/router/app_router.dart';
+import '../../../../core/widgets/app_header.dart';
+import '../../../../core/widgets/app_sheet.dart';
+import '../../../settings/presentation/providers/settings_provider.dart';
 import '../../../home/presentation/widgets/transaction_tile.dart';
 import '../providers/reports_provider.dart';
 import '../widgets/pie_chart_widget.dart';
@@ -28,29 +28,12 @@ class ReportsScreen extends ConsumerStatefulWidget {
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
 
-class _ReportsScreenState extends ConsumerState<ReportsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _chartTabController;
+class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  int _selectedChartTab = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _chartTabController = TabController(length: 2, vsync: this);
-    _chartTabController.addListener(() {
-      if (!_chartTabController.indexIsChanging &&
-          _chartTabController.index != _selectedChartTab) {
-        setState(() {
-          _selectedChartTab = _chartTabController.index;
-        });
-      }
-    });
-  }
+  int _selectedChart = 0;
 
   @override
   void dispose() {
-    _chartTabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -64,10 +47,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     );
 
     if (pickedRange != null) {
-      ref.read(reportsFilterProvider.notifier).setCustomDates(
-            pickedRange.start,
-            pickedRange.end,
-          );
+      ref
+          .read(reportsFilterProvider.notifier)
+          .setCustomDates(pickedRange.start, pickedRange.end);
     }
   }
 
@@ -79,49 +61,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final currentSelected = ref.read(reportsFilterProvider).selectedCategoryId;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    showAppSheet<void>(
+      context,
       builder: (ctx) {
-        return SafeArea(
+        return AppSheet(
+          title: isArabic ? 'تصفية حسب الفئة' : 'Filter by Category',
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  isArabic ? 'تصفية حسب الفئة' : 'Filter by Category',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.md),
                 ListTile(
                   leading: const Icon(Icons.all_inclusive_rounded),
                   title: Text(isArabic ? 'جميع الفئات' : 'All Categories'),
                   selected: currentSelected == null,
                   trailing: currentSelected == null
-                      ? const Icon(Icons.check, color: AppColors.primary)
+                      ? Icon(Icons.check, color: context.kam.accent)
                       : null,
                   onTap: () {
                     ref.read(reportsFilterProvider.notifier).setCategory(null);
@@ -152,8 +108,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       children: categories.values.map((summary) {
                         final isSel = currentSelected == summary.categoryId;
                         final color = Color(summary.color);
-                        final iconData =
-                            IconResolver.fromCodePointString(summary.icon);
+                        final iconData = IconResolver.fromCodePointString(
+                          summary.icon,
+                        );
 
                         return ListTile(
                           leading: CircleAvatar(
@@ -195,30 +152,27 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
     final currentLocale = Localizations.localeOf(context).languageCode;
     final filter = ref.watch(reportsFilterProvider);
     final reportsState = ref.watch(reportsStateProvider);
+    final currency = ref.watch(settingsNotifierProvider).currency;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(localizations.reportsAndStatistics),
+      backgroundColor: Colors.transparent,
+      appBar: ScreenHeader(
+        title: localizations.reportsAndStatistics,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.file_download_rounded),
+          AppIconButton(
+            icon: Icons.ios_share_rounded,
+            tooltip: localizations.export,
             onPressed: () {
               if (reportsState.transactions.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(localizations.noTransactionsToExport),
-                    backgroundColor: AppColors.warning,
-                  ),
+                  SnackBar(content: Text(localizations.noTransactionsToExport)),
                 );
                 return;
               }
-              showModalBottomSheet(
-                context: context,
-                backgroundColor: Colors.transparent,
-                isScrollControlled: true,
-                builder: (context) => ExportBottomSheet(
-                  transactions: reportsState.transactions,
-                ),
+              showAppSheet<void>(
+                context,
+                builder: (_) =>
+                    ExportBottomSheet(transactions: reportsState.transactions),
               );
             },
           ),
@@ -227,9 +181,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
       body: reportsState.isLoading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
+              bottom: false,
               child: CustomScrollView(
                 slivers: [
-                  // ── Time Filter Chip Row ──────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -242,7 +196,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                           children: [
                             FilterChip(
                               label: Text(localizations.daily),
-                              selected: filter.timeRange == ReportsTimeRange.today,
+                              selected:
+                                  filter.timeRange == ReportsTimeRange.today,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
                                   .setTimeRange(ReportsTimeRange.today),
@@ -251,7 +206,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
                             FilterChip(
                               label: Text(localizations.weekly),
-                              selected: filter.timeRange == ReportsTimeRange.weekly,
+                              selected:
+                                  filter.timeRange == ReportsTimeRange.weekly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
                                   .setTimeRange(ReportsTimeRange.weekly),
@@ -260,7 +216,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
                             FilterChip(
                               label: Text(localizations.monthly),
-                              selected: filter.timeRange == ReportsTimeRange.monthly,
+                              selected:
+                                  filter.timeRange == ReportsTimeRange.monthly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
                                   .setTimeRange(ReportsTimeRange.monthly),
@@ -269,8 +226,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
                             // Customizable 2 Months Range
                             FilterChip(
-                              label: Text(isArabic ? 'آخر شهرين' : 'Last 2 Months'),
-                              selected: filter.timeRange == ReportsTimeRange.lastTwoMonths,
+                              label: Text(
+                                isArabic ? 'آخر شهرين' : 'Last 2 Months',
+                              ),
+                              selected:
+                                  filter.timeRange ==
+                                  ReportsTimeRange.lastTwoMonths,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
                                   .setTimeRange(ReportsTimeRange.lastTwoMonths),
@@ -279,17 +240,24 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
 
                             // Customizable 3 Months Range
                             FilterChip(
-                              label: Text(isArabic ? 'آخر 3 أشهر' : 'Last 3 Months'),
-                              selected: filter.timeRange == ReportsTimeRange.lastThreeMonths,
+                              label: Text(
+                                isArabic ? 'آخر 3 أشهر' : 'Last 3 Months',
+                              ),
+                              selected:
+                                  filter.timeRange ==
+                                  ReportsTimeRange.lastThreeMonths,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
-                                  .setTimeRange(ReportsTimeRange.lastThreeMonths),
+                                  .setTimeRange(
+                                    ReportsTimeRange.lastThreeMonths,
+                                  ),
                             ),
                             const SizedBox(width: AppSpacing.sm),
 
                             FilterChip(
                               label: Text(localizations.yearly),
-                              selected: filter.timeRange == ReportsTimeRange.yearly,
+                              selected:
+                                  filter.timeRange == ReportsTimeRange.yearly,
                               onSelected: (_) => ref
                                   .read(reportsFilterProvider.notifier)
                                   .setTimeRange(ReportsTimeRange.yearly),
@@ -303,19 +271,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                     ? '${DateFormatter.formatDate(filter.customStartDate!, locale: currentLocale)} - ${DateFormatter.formatDate(filter.customEndDate!, locale: currentLocale)}'
                                     : localizations.customDateRange,
                               ),
-                              selected: filter.timeRange == ReportsTimeRange.custom,
-                              onSelected: (_) => _selectCustomDateRange(context),
+                              selected:
+                                  filter.timeRange == ReportsTimeRange.custom,
+                              onSelected: (_) =>
+                                  _selectCustomDateRange(context),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-
-                  // ── Aggregated Stats Row ────────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
                       child: AppCard(
                         padding: const EdgeInsets.all(AppSpacing.md),
                         child: Column(
@@ -328,20 +298,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                     children: [
                                       Text(
                                         localizations.totalExpenses,
-                                        style: AppTextStyles.labelMedium.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
+                                        style: AppTextStyles.labelMedium
+                                            .copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         CurrencyFormatter.format(
-                                            reportsState.totalExpense),
-                                        style: AppTextStyles.titleMedium.copyWith(
-                                          color: AppColors.expense,
-                                          fontWeight: FontWeight.bold,
+                                          reportsState.totalExpense,
                                         ),
+                                        style: AppTextStyles.titleMedium
+                                            .copyWith(
+                                              color: AppColors.expense,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                         textDirection: TextDirection.ltr,
                                       ),
                                     ],
@@ -351,7 +324,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                 Container(
                                   width: 1,
                                   height: 40,
-                                  color: Theme.of(context).colorScheme.outlineVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
                                 ),
 
                                 // Income Summary
@@ -360,20 +335,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                     children: [
                                       Text(
                                         localizations.totalIncomeReport,
-                                        style: AppTextStyles.labelMedium.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
+                                        style: AppTextStyles.labelMedium
+                                            .copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
                                       ),
                                       const SizedBox(height: AppSpacing.xs),
                                       Text(
                                         CurrencyFormatter.format(
-                                            reportsState.totalIncome),
-                                        style: AppTextStyles.titleMedium.copyWith(
-                                          color: AppColors.income,
-                                          fontWeight: FontWeight.bold,
+                                          reportsState.totalIncome,
                                         ),
+                                        style: AppTextStyles.titleMedium
+                                            .copyWith(
+                                              color: AppColors.income,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                         textDirection: TextDirection.ltr,
                                       ),
                                     ],
@@ -388,7 +366,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  CurrencyFormatter.formatSigned(reportsState.balance),
+                                  CurrencyFormatter.formatSigned(
+                                    reportsState.balance,
+                                  ),
                                   style: AppTextStyles.titleLarge.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: reportsState.balance >= 0
@@ -401,9 +381,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   localizations.netSavings,
                                   style: AppTextStyles.bodyMedium.copyWith(
                                     fontWeight: FontWeight.w600,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -413,8 +393,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                     ),
                   ),
-
-                  // ── Informational Insights Cards Row ────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -435,7 +413,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   Icon(
                                     Icons.today_rounded,
                                     size: 20,
-                                    color: AppColors.primary,
+                                    color: context.kam.accent,
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
@@ -453,9 +431,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   Text(
                                     isArabic ? 'معدل يومي' : 'Daily Avg',
                                     style: AppTextStyles.labelSmall.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                       fontSize: 10,
                                     ),
                                   ),
@@ -493,11 +471,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   Text(
                                     reportsState.topCategoryPercentage > 0
                                         ? '${reportsState.topCategoryPercentage.toStringAsFixed(0)}% من الصرف'
-                                        : (isArabic ? 'أعلى فئة' : 'Top Category'),
+                                        : (isArabic
+                                              ? 'أعلى فئة'
+                                              : 'Top Category'),
                                     style: AppTextStyles.labelSmall.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                       fontSize: 10,
                                     ),
                                     maxLines: 1,
@@ -540,9 +520,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                   Text(
                                     isArabic ? 'نسبة الادخار' : 'Savings Rate',
                                     style: AppTextStyles.labelSmall.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                       fontSize: 10,
                                     ),
                                   ),
@@ -554,49 +534,35 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                     ),
                   ),
-
-                  // ── Chart Tab Bar ──────────────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.lg,
                         vertical: AppSpacing.sm,
                       ),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerLow,
-                          borderRadius: AppRadius.card,
-                        ),
-                        child: TabBar(
-                          controller: _chartTabController,
-                          indicatorColor: AppColors.primary,
-                          labelColor: Theme.of(context).colorScheme.onSurface,
-                          unselectedLabelColor:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
-                          onTap: (index) {
-                            setState(() {
-                              _selectedChartTab = index;
-                            });
-                          },
-                          tabs: [
-                            Tab(text: localizations.categoryDistribution),
-                            Tab(text: localizations.activityChart),
-                          ],
-                        ),
+                      child: AppSegmented<int>(
+                        segments: {
+                          0: localizations.categoryDistribution,
+                          1: localizations.activityChart,
+                        },
+                        selected: _selectedChart,
+                        onChanged: (index) =>
+                            setState(() => _selectedChart = index),
                       ),
                     ),
                   ),
-
-                  // ── Chart Views Panel ──────────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
                       child: AppCard(
                         padding: const EdgeInsets.all(AppSpacing.md),
-                        child: _selectedChartTab == 0
+                        child: _selectedChart == 0
                             ? PieChartWidget(
                                 breakdown: reportsState.categoryBreakdown,
-                                allCategories: reportsState.allCategoriesBreakdown,
+                                allCategories:
+                                    reportsState.allCategoriesBreakdown,
                                 totalExpense: reportsState.totalExpense,
                               )
                             : SizedBox(
@@ -608,8 +574,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                     ),
                   ),
-
-                  // ── Filters & Search Header ────────────────────────────────
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(
@@ -660,25 +624,31 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                 const SizedBox(width: AppSpacing.xs),
                                 ChoiceChip(
                                   label: Text(localizations.expensesFilter),
-                                  selected: filter.kind == TransactionKind.expense,
+                                  selected:
+                                      filter.kind == TransactionKind.expense,
                                   onSelected: (selected) {
                                     ref
                                         .read(reportsFilterProvider.notifier)
-                                        .setKind(selected
-                                            ? TransactionKind.expense
-                                            : null);
+                                        .setKind(
+                                          selected
+                                              ? TransactionKind.expense
+                                              : null,
+                                        );
                                   },
                                 ),
                                 const SizedBox(width: AppSpacing.xs),
                                 ChoiceChip(
                                   label: Text(localizations.incomeFilter),
-                                  selected: filter.kind == TransactionKind.income,
+                                  selected:
+                                      filter.kind == TransactionKind.income,
                                   onSelected: (selected) {
                                     ref
                                         .read(reportsFilterProvider.notifier)
-                                        .setKind(selected
-                                            ? TransactionKind.income
-                                            : null);
+                                        .setKind(
+                                          selected
+                                              ? TransactionKind.income
+                                              : null,
+                                        );
                                   },
                                 ),
                                 const SizedBox(width: AppSpacing.md),
@@ -687,9 +657,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                 Container(
                                   width: 1,
                                   height: 24,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
                                 ),
                                 const SizedBox(width: AppSpacing.md),
 
@@ -706,20 +676,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                     children: [
                                       Text(
                                         filter.selectedCategoryId != null
-                                            ? (reportsState.allCategoriesBreakdown[
-                                                        filter.selectedCategoryId]
-                                                    ?.name ??
-                                                (isArabic
-                                                    ? 'فئة محددة'
-                                                    : 'Filtered Category'))
+                                            ? (reportsState
+                                                      .allCategoriesBreakdown[filter
+                                                          .selectedCategoryId]
+                                                      ?.name ??
+                                                  (isArabic
+                                                      ? 'فئة محددة'
+                                                      : 'Filtered Category'))
                                             : (isArabic
-                                                ? 'كل الفئات'
-                                                : 'All Categories'),
+                                                  ? 'كل الفئات'
+                                                  : 'All Categories'),
                                         style: AppTextStyles.labelSmall,
                                       ),
-                                      if (filter.selectedCategoryId != null) ...[
+                                      if (filter.selectedCategoryId !=
+                                          null) ...[
                                         const SizedBox(width: 4),
-                                        const Icon(Icons.close_rounded, size: 14),
+                                        const Icon(
+                                          Icons.close_rounded,
+                                          size: 14,
+                                        ),
                                       ] else ...[
                                         const SizedBox(width: 4),
                                         const Icon(
@@ -750,9 +725,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                                 Container(
                                   width: 1,
                                   height: 24,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.outlineVariant,
                                 ),
                                 const SizedBox(width: AppSpacing.md),
 
@@ -802,8 +777,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                       ),
                     ),
                   ),
-
-                  // ── Listing Filtered Transactions ─────────────────────────
                   reportsState.transactions.isEmpty
                       ? SliverFillRemaining(
                           hasScrollBody: false,
@@ -820,31 +793,32 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen>
                             vertical: AppSpacing.sm,
                           ),
                           sliver: SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final tx = reportsState.transactions[index];
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                                  child: AppCard(
-                                    padding: EdgeInsets.zero,
-                                    child: TransactionTile(
-                                      transaction: tx,
-                                      onTap: () => context.push(
-                                        AppRoutes.editTransaction,
-                                        extra: tx.id,
-                                      ),
-                                    ),
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final tx = reportsState.transactions[index];
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: AppSpacing.sm,
+                                ),
+                                child: AppCard(
+                                  padding: EdgeInsets.zero,
+                                  child: TransactionTile(
+                                    transaction: tx,
+                                    currency: currency,
                                   ),
-                                );
-                              },
-                              childCount: reportsState.transactions.length,
-                            ),
+                                ),
+                              );
+                            }, childCount: reportsState.transactions.length),
                           ),
                         ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.navBarClearance),
+                  ),
                 ],
               ),
             ),
     );
   }
 }
-

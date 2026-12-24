@@ -1,116 +1,102 @@
 import 'package:flutter/material.dart';
-import '../../../../l10n/generated/app_localizations.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/text_styles.dart';
 import '../../../../core/theme/spacing.dart';
-import '../../../../core/utils/icon_resolver.dart';
-import '../../../../core/theme/radius.dart';
+import '../../../../core/theme/text_styles.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
+import '../../../categories/presentation/widgets/category_display.dart';
 import '../../../transactions/data/models/transaction_model.dart';
+import '../../../transactions/presentation/transaction_actions.dart';
 
-/// Single item renderer for a transaction, styled to look premium.
+/// One transaction in a list. Tap to edit; swipe or long-press to delete.
 class TransactionTile extends StatelessWidget {
   const TransactionTile({
     super.key,
     required this.transaction,
-    this.onTap,
+    this.currency = 'EGP',
   });
 
   final TransactionModel transaction;
-  final VoidCallback? onTap;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context)!;
-    final currentLocale = Localizations.localeOf(context).languageCode;
+    final p = context.kam;
+    final locale = Localizations.localeOf(context).languageCode;
+    final isIncome = transaction.kind.isIncome;
+    final amount = CurrencyFormatter.format(
+      transaction.amount,
+      currencyCode: currency,
+    );
+    final category = transaction.categoryName;
+    final when =
+        '${DateFormatter.formatRelative(transaction.date, locale: locale)} · '
+        '${DateFormatter.formatTime(transaction.date, locale: locale)}';
 
-    // Dynamically retrieve Icon
-    final iconData = IconResolver.fromCodePointString(transaction.categoryIcon);
-
-    // Dynamically retrieve Color
-    final colorValue = transaction.categoryColor ?? 0xFF6C63FF;
-    final categoryColor = Color(colorValue);
-
-    final isIncome = !transaction.kind.isExpense;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.card,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            // ── Amount (Left) ────────────────────────────────────────────────
-            Text(
-              isIncome
-                  ? '${CurrencyFormatter.format(transaction.amount, showSymbol: false)}+'
-                  : '${CurrencyFormatter.format(transaction.amount, showSymbol: false)}-',
-              style: AppTextStyles.titleMedium.copyWith(
-                color: isIncome ? AppColors.income : AppColors.expense,
-                fontWeight: FontWeight.w700,
+    return Dismissible(
+      key: ValueKey(transaction.id),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => deleteTransactionWithUndo(context, transaction),
+      background: Container(
+        color: p.expenseSoft,
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        child: Icon(Icons.delete_outline_rounded, color: p.expense),
+      ),
+      child: InkWell(
+        onTap: () =>
+            context.push(AppRoutes.editTransaction, extra: transaction.id),
+        onLongPress: () => deleteTransactionWithUndo(context, transaction),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              CategoryAvatar(
+                icon: transaction.categoryIcon,
+                colorValue: transaction.categoryColor,
               ),
-              textDirection: TextDirection.ltr,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              localizations.currencySymbol,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-
-            const Spacer(),
-
-            // ── Title & Time (Right) ─────────────────────────────────────────
-            Expanded(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    transaction.title,
-                    style: AppTextStyles.titleMedium.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transaction.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        color: p.textPrimary,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                  ),
-                  const SizedBox(height: AppSpacing.xs2),
-                  Text(
-                    '${DateFormatter.formatRelative(transaction.date, locale: currentLocale)}, ${DateFormatter.formatTime(transaction.date, locale: currentLocale)}',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 2),
+                    Text(
+                      category == null || category == transaction.title
+                          ? when
+                          : '$category · $when',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: p.textSecondary,
+                      ),
                     ),
-                    textAlign: TextAlign.end,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-
-            // ── Category Icon Circle ──────────────────────────────────────────
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: categoryColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Icon(
-                  iconData,
-                  color: categoryColor,
-                  size: 20,
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.md),
+              Text(
+                '${isIncome ? '+' : '−'}$amount',
+                textDirection: TextDirection.ltr,
+                style: AppTextStyles.amount.copyWith(
+                  color: isIncome ? p.income : p.textPrimary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

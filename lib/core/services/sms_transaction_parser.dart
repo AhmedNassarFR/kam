@@ -1,6 +1,5 @@
 import '../constants/app_enums.dart';
 
-/// Categories detected by the financial transaction parser.
 enum SmsCategoryType {
   instaPayReceived,
   instaPaySent,
@@ -8,7 +7,7 @@ enum SmsCategoryType {
   other,
 }
 
-/// Represents a parsed transaction extracted from a bank SMS or payment push notification.
+/// A transaction read from a bank SMS or a payment notification.
 class ParsedBankTransaction {
   const ParsedBankTransaction({
     required this.amount,
@@ -36,7 +35,6 @@ class ParsedBankTransaction {
   final String? referenceNumber;
   final String? availableBalance;
 
-  /// Main clean title as requested by the user.
   String get displayTitle {
     switch (categoryType) {
       case SmsCategoryType.instaPayReceived:
@@ -50,7 +48,6 @@ class ParsedBankTransaction {
     }
   }
 
-  /// Formatted additional details storing card, account, merchant, ref, and balance.
   String get detailedDescription {
     final parts = <String>[];
     if (merchant != null && merchant!.trim().isNotEmpty) {
@@ -72,9 +69,42 @@ class ParsedBankTransaction {
   }
 }
 
-/// High-precision, generic financial parser for bank SMS and InstaPay push notifications.
+/// A message the user marked as spending or income. Messages worded like it are
+/// read the same way, whatever the built-in rules would say.
+class SmsExample {
+  const SmsExample({
+    required this.body,
+    required this.kind,
+    required this.amount,
+    required this.amountIndex,
+  });
+
+  factory SmsExample.fromJson(Map<String, dynamic> json) => SmsExample(
+        body: json['body'] as String,
+        kind: TransactionKind.values.byName(json['kind'] as String),
+        amount: (json['amount'] as num).toDouble(),
+        amountIndex: json['amountIndex'] as int,
+      );
+
+  final String body;
+  final TransactionKind kind;
+
+  /// The amount as it reads in [body], shown back to the user as a check.
+  final double amount;
+
+  /// Which of the numbers in the text is the amount, counting from zero.
+  final int amountIndex;
+
+  Map<String, dynamic> toJson() => {
+        'body': body,
+        'kind': kind.name,
+        'amount': amount,
+        'amountIndex': amountIndex,
+      };
+}
+
+/// Reads bank SMS and InstaPay notifications in Arabic and English.
 abstract final class SmsTransactionParser {
-  /// Converts Eastern Arabic numerals (٠١٢٣٤٥٦٧٨٩) to standard ASCII digits.
   static String normalizeDigits(String input) {
     const eastern = '٠١٢٣٤٥٦٧٨٩';
     const western = '0123456789';
@@ -85,264 +115,195 @@ abstract final class SmsTransactionParser {
     return output;
   }
 
-  /// Keywords indicating an expense.
-  static const List<String> _expenseKeywords = [
-    'خصم',
-    'تم خصم',
-    'سحب',
-    'تم سحب',
-    'سحب نقدي',
-    'صراف',
-    'ماكينة',
-    'تنفيذ تحويل',
-    'تحويل من',
-    'تحويل صادر',
-    'إرسال تحويل',
-    'إرسال',
-    'ارسال',
-    'شراء',
-    'عملية شراء',
-    'مشتريات',
-    'دفع',
-    'دفعت',
-    'تم دفع',
-    'سداد',
-    'فواتير',
-    'حوالة صادرة',
-    'transfer sent',
-    'ipn transfer sent',
-    'debit card',
-    'credit card',
-    'successful transaction',
-    'purchase',
-    'debited',
-    'deducted',
-    'spent',
-    'withdrawn',
-    'withdrawal',
-    'cash withdrawal',
-    'payment',
-    'paid',
-    'transferred to',
-    'sent with amount',
-    'sent to',
-    'you have sent',
-    'you have transferred',
-    'pos purchase',
-    'pos',
-    'atm',
-  ];
+  // Alef, ya and ta-marbuta variants fold one-for-one, so offsets still line up
+  // with the unfolded text.
+  static String _fold(String input) => input
+      .toLowerCase()
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه');
 
-  /// Keywords indicating income.
-  static const List<String> _incomeKeywords = [
-    'إضافة',
-    'تم إضافة',
-    'اضافة',
-    'تم اضافة',
-    'لحسابكم',
-    'إلى حسابكم',
-    'الى حسابكم',
-    'إيداع',
-    'ايداع',
-    'تم إيداع',
-    'تم ايداع',
-    'تحويل وارد',
-    'تم استلام',
-    'استلام',
-    'حوالة واردة',
-    'راتب',
-    'مكافأة',
-    'استرداد',
-    'مرتجع',
-    'transfer received',
-    'ipn transfer received',
-    'you have received',
-    'credited',
-    'deposited',
-    'received',
-    'salary',
-    'refund',
-    'inward transfer',
-    'transferred to your account',
-    'added to your account',
-  ];
+  static const _num = r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)';
+  static const _cur =
+      r'(?:(?<![a-z])(?:egp|le|l\.e\.?|sar|usd|eur|aed)(?![a-z])|ج\.م\.?|جم|جنيها?|ر\.س|ريال|درهم|دولار|\$|€)';
 
-  /// Parses a bank SMS or InstaPay push notification into a [ParsedBankTransaction].
-  static ParsedBankTransaction? parse(String sender, String body, [DateTime? messageDate]) {
+  static final _currencyAmount = RegExp('$_cur\\s*$_num|$_num\\s*$_cur');
+  static final _verbAmount = RegExp(
+    '(?:بمبلغ|مبلغ|بقيمه|قيمه|خصم|سحب|شراء|دفع|سداد|اضافه|ايداع|استلام|ارسال|amount of|transaction of|received|sent|transferred|spent|paid|withdrawn)'
+    '\\s*:?\\s*$_num(?![\\d.,]*\\s*%)',
+  );
+  static final _balance = RegExp(
+    '(?:available bal(?:ance)?|avail\\.? bal(?:ance)?|balance|الرصيد المتاح|رصيدك المتاح|رصيدكم|الرصيد|المتاح|رصيد)'
+    '[^\\d]{0,20}?$_num',
+  );
+
+  // A code being delivered, a failed attempt, or a request for money: an amount is
+  // mentioned but nothing moved.
+  static final _notATransaction = RegExp(
+    r'(?:otp|code|passcode|رمز التحقق|كود التحقق|رمز التفعيل|كود التفعيل)\s*(?:is|هو)?\s*:?\s*\d{4,8}\b'
+    r'|\b\d{4,8}\s*(?:is your|هو رمز|هو كود)'
+    r'|declined|rejected|failed|unsuccessful|insufficient|مرفوض|رفض|فشل|لم تتم|تعذر|غير كاف'
+    r'|payment request|طلب دفع|طلب تحويل|المبلغ المستحق|minimum due',
+  );
+
+  static final _refund = RegExp(r'refund|reversed|reversal|استرداد|مرتجع|رد مبلغ');
+  static final _fromMine = RegExp(
+    r'from your (?:account|card|wallet|acc)|from you\b|من حساب(?:كم|ك)|من بطاق(?:تكم|تك|ه)|من محفظ(?:تكم|تك)|منك',
+  );
+  static final _toMine = RegExp(
+    r'to your (?:account|card|wallet|acc)|(?:ل|الي |في )حساب(?:كم|ك)|(?:ل|الي |في )محفظ(?:تكم|تك)|(?:ل|الي )بطاق(?:تكم|تك)',
+  );
+  static final _outVerb = RegExp(
+    r'received by|has received|\bsent\b|\bpaid\b|\bspent\b|debited|deducted|charged|purchase|withdraw'
+    r'|transferred to|transfer to|payment (?:of|to|at)|successful transaction|transaction of|\bpos\b|\batm\b'
+    r'|خصم|سحب|شراء|مشتريات|ارسال|ارسلت|تحويل الي|تحويل صادر|حواله صادره|سداد|دفع',
+  );
+  static final _inVerb = RegExp(
+    r'\breceived\b|credited|deposit|salary|inward|added to'
+    r'|اضافه|ايداع|استلام|استلمت|تحويل وارد|حواله وارده|راتب',
+  );
+  static final _card = RegExp(r'card|بطاق');
+  static final _instaPay = RegExp(r'instapay|\bipn\b|تحويل لحظي|استلام نقود|ارسال نقود');
+  static final _transfer = RegExp(r'transfer|تحويل|حواله|\bsent\b|ارسال');
+
+  /// Whether money left or arrived, or null when the text describes no movement.
+  ///
+  /// "From your account" / "to your account" settle it. Otherwise the first verb
+  /// does, since messages lead with what happened; a tie goes to spending.
+  static TransactionKind? _direction(String text) {
+    if (_refund.hasMatch(text)) return TransactionKind.income;
+
+    final fromMine = _fromMine.hasMatch(text);
+    final toMine = _toMine.hasMatch(text);
+    if (fromMine != toMine) {
+      return fromMine ? TransactionKind.expense : TransactionKind.income;
+    }
+
+    final out = _outVerb.firstMatch(text)?.start;
+    final incoming = _inVerb.firstMatch(text)?.start;
+    if (out == null && incoming == null) {
+      return _card.hasMatch(text) ? TransactionKind.expense : null;
+    }
+    if (incoming == null) return TransactionKind.expense;
+    if (out == null) return TransactionKind.income;
+    return out <= incoming ? TransactionKind.expense : TransactionKind.income;
+  }
+
+  static String _currency(String text, String original) {
+    if (RegExp(r'(?<![a-z])sar(?![a-z])|ر\.س|ريال').hasMatch(text)) return 'SAR';
+    if (RegExp(r'(?<![a-z])usd(?![a-z])|dollar|دولار').hasMatch(text) || original.contains(r'$')) return 'USD';
+    if (RegExp(r'(?<![a-z])eur(?![a-z])|يورو').hasMatch(text) || original.contains('€')) return 'EUR';
+    if (RegExp(r'(?<![a-z])aed(?![a-z])|درهم').hasMatch(text)) return 'AED';
+    return 'EGP';
+  }
+
+  static double? _amount(String text, RegExpMatch? balance) {
+    bool insideBalance(RegExpMatch m) =>
+        balance != null && m.start >= balance.start && m.start < balance.end;
+
+    for (final pattern in [_currencyAmount, _verbAmount]) {
+      for (final m in pattern.allMatches(text)) {
+        if (insideBalance(m)) continue;
+        final raw = (m.group(1) ?? (m.groupCount > 1 ? m.group(2) : null))?.replaceAll(',', '');
+        final value = double.tryParse(raw ?? '');
+        if (value != null && value > 0) return value;
+      }
+    }
+    return null;
+  }
+
+  static final _number = RegExp(_num);
+  static final _notLetters = RegExp(r'[^\p{L}]+', unicode: true);
+
+  /// The words of a message without its numbers, which is what stays the same
+  /// from one message of a kind to the next.
+  static Set<String> words(String text) => _fold(normalizeDigits(text))
+      .split(_notLetters)
+      .where((word) => word.length > 1)
+      .toSet();
+
+  static List<double> _numbers(String text) => [
+        for (final m in _number.allMatches(text))
+          double.tryParse(m.group(1)!.replaceAll(',', '')) ?? 0,
+      ];
+
+  /// Builds an example from a pasted message. [amount] is needed only when the
+  /// amount cannot be found in the text; returns null if it still cannot.
+  static SmsExample? buildExample(String body, TransactionKind kind, {double? amount}) {
+    final text = _fold(normalizeDigits(body));
+    final value = amount ?? _amount(text, _balance.firstMatch(text));
+    if (value == null) return null;
+    final index = _numbers(text).indexWhere((n) => (n - value).abs() < 0.005);
+    if (index < 0) return null;
+    return SmsExample(body: body.trim(), kind: kind, amount: value, amountIndex: index);
+  }
+
+  static SmsExample? _matchExample(String text, List<SmsExample> examples) {
+    if (examples.isEmpty) return null;
+    final mine = words(text);
+    SmsExample? best;
+    var bestScore = 0.6;
+    for (final example in examples) {
+      final theirs = words(example.body);
+      if (theirs.isEmpty) continue;
+      final score = 2 * mine.intersection(theirs).length / (mine.length + theirs.length);
+      if (score >= bestScore) {
+        best = example;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  /// Parses a bank SMS or InstaPay notification, or returns null when it is not a
+  /// completed movement of money.
+  static ParsedBankTransaction? parse(
+    String sender,
+    String body, [
+    DateTime? messageDate,
+    List<SmsExample> examples = const [],
+  ]) {
     final normalized = normalizeDigits(body);
-    final lower = normalized.toLowerCase();
-    var date = messageDate ?? DateTime.now();
+    final lower = _fold(normalized);
+    final received = messageDate ?? DateTime.now();
+    var date = received;
 
-    // Quick filter: Must contain at least one banking or financial indicator
-    final hasFinancialKeyword = _expenseKeywords.any((k) => lower.contains(k)) ||
-        _incomeKeywords.any((k) => lower.contains(k)) ||
-        lower.contains('egp') ||
-        lower.contains('جم') ||
-        lower.contains('ج.م') ||
-        lower.contains('جنيه') ||
-        lower.contains('le') ||
-        lower.contains('sar') ||
-        lower.contains('usd') ||
-        lower.contains('bal') ||
-        lower.contains('المتاح') ||
-        lower.contains('الرصيد') ||
-        lower.contains('instapay') ||
-        lower.contains('@instapay') ||
-        lower.contains('ipn') ||
-        lower.contains('استلام نقود') ||
-        lower.contains('إرسال نقود') ||
-        lower.contains('ارسال نقود');
+    final example = _matchExample(lower, examples);
+    if (example == null && _notATransaction.hasMatch(lower)) return null;
 
-    if (!hasFinancialKeyword) {
-      return null;
-    }
+    final kind = example?.kind ?? _direction(lower);
+    if (kind == null) return null;
 
-    // ── 1. Detect Currency ───────────────────────────────────────────────────
-    var detectedCurrency = 'EGP';
-    if (lower.contains('sar') || lower.contains('ر.س') || lower.contains('ريال')) {
-      detectedCurrency = 'SAR';
-    } else if (lower.contains('usd') || lower.contains('dollar') || lower.contains('دولار') || normalized.contains(r'$')) {
-      detectedCurrency = 'USD';
-    } else if (lower.contains('eur') || lower.contains('يورو') || normalized.contains('€')) {
-      detectedCurrency = 'EUR';
-    } else if (lower.contains('aed') || lower.contains('درهم')) {
-      detectedCurrency = 'AED';
-    } else {
-      detectedCurrency = 'EGP';
-    }
-
-    // ── 2. Extract Available Balance (first, so we don't confuse it with amount) ─
-    String? availableBalance;
-    final balMatch = RegExp(
-      r'(?:available bal(?:ance)?\.?|your available bal|الرصيد المتاح|رصيدك المتاح|المتاح|الرصيد الحالى|الرصيد الحالي|الرصيد المتبقي|الرصيد)\.?:?\s*(?:EGP|LE|SAR|USD|EUR|AED|ج\.م|جم)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:EGP|LE|SAR|USD|EUR|AED|ج\.م|جم)?',
-      caseSensitive: false,
-    ).firstMatch(normalized);
-
-    double? balanceVal;
-    if (balMatch != null && balMatch.groupCount >= 1) {
-      final balStr = balMatch.group(1)?.replaceAll(',', '');
-      balanceVal = double.tryParse(balStr ?? '');
-      if (balanceVal != null) {
-        availableBalance = '$balanceVal $detectedCurrency';
-      }
-    }
-
-    // ── 3. Extract Transaction Amount ────────────────────────────────────────
+    final balanceMatch = _balance.firstMatch(lower);
     double? extractedAmount;
-
-    // Pattern A: Transaction verb followed by amount
-    // e.g. "بمبلغ 100.00 جم" / "تم خصم 3200 EGP" / "amount of EGP 5000.00" / "received 10.00 EGP" / "سحب 1000 جم" / "استلام نقود ... 50 جم"
-    final verbAmountPattern = RegExp(
-      r'(?:بمبلغ|مبلغ|بقيمة|قيمة|خصم|تم خصم|سحب|تم سحب|سحب نقدي|شراء|تم شراء|مشتريات|دفع|تم دفع|دفعت|سداد|إضافة|تم إضافة|اضافة|تم اضافة|إيداع|ايداع|تم ايداع|تم إيداع|استلام نقود|إرسال نقود|ارسال نقود|amount(?:\s+of)?|transaction(?:\s+of)?|received|sent|transferred|having spent|paid|withdrawn)\s*:?\s*(?:EGP|LE|L\.E|SAR|USD|EUR|AED|ج\.م|جم|جنيه|ر\.س)?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
-      caseSensitive: false,
-    );
-    final verbMatch = verbAmountPattern.firstMatch(normalized);
-    if (verbMatch != null && verbMatch.groupCount >= 1) {
-      final aStr = verbMatch.group(1)?.replaceAll(',', '');
-      final val = double.tryParse(aStr ?? '');
-      if (val != null && val > 0 && val != balanceVal) {
-        extractedAmount = val;
+    if (example != null) {
+      final numbers = _numbers(lower);
+      if (example.amountIndex < numbers.length && numbers[example.amountIndex] > 0) {
+        extractedAmount = numbers[example.amountIndex];
       }
     }
+    extractedAmount ??= _amount(lower, balanceMatch);
+    if (extractedAmount == null) return null;
 
-    // Pattern B: Currency followed by number (e.g. "EGP 241.50", "EGP 5000.00", "جم 100")
-    if (extractedAmount == null) {
-      final currFirstPattern = RegExp(
-        r'(?:EGP|LE|L\.E|SAR|USD|EUR|AED|ج\.م|جم|جنيه|ر\.س)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
-        caseSensitive: false,
-      );
-      for (final m in currFirstPattern.allMatches(normalized)) {
-        final aStr = m.group(1)?.replaceAll(',', '');
-        final val = double.tryParse(aStr ?? '');
-        if (val != null && val > 0 && val != balanceVal) {
-          extractedAmount = val;
-          break;
-        }
-      }
-    }
+    final detectedCurrency = _currency(lower, normalized);
 
-    // Pattern C: Number followed by currency (e.g. "3200 EGP", "10.00 EGP", "100.00 جم")
-    if (extractedAmount == null) {
-      final numFirstPattern = RegExp(
-        r'([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:EGP|LE|L\.E|SAR|USD|EUR|AED|ج\.م|جم|جنيه|ر\.س|ريال|درهم|دولار)',
-        caseSensitive: false,
-      );
-      for (final m in numFirstPattern.allMatches(normalized)) {
-        final aStr = m.group(1)?.replaceAll(',', '');
-        final val = double.tryParse(aStr ?? '');
-        if (val != null && val > 0 && val != balanceVal) {
-          extractedAmount = val;
-          break;
-        }
-      }
-    }
+    String? availableBalance;
+    final balanceVal = double.tryParse(balanceMatch?.group(1)?.replaceAll(',', '') ?? '');
+    if (balanceVal != null) availableBalance = '$balanceVal $detectedCurrency';
 
-    // If still no valid transaction amount found, it is not a financial transaction
-    if (extractedAmount == null) {
-      return null;
-    }
-
-    // ── 4. Classify Transaction Kind (Income/Expense) & Category ─────────────
-    var kind = TransactionKind.expense;
-    var categoryType = SmsCategoryType.other;
-
-    final isInstaPay = lower.contains('instapay') ||
-        lower.contains('@instapay') ||
-        lower.contains('تحويل لحظي') ||
-        lower.contains('ipn') ||
-        lower.contains('استلام نقود') ||
-        lower.contains('إرسال نقود') ||
-        lower.contains('ارسال نقود') ||
-        sender.toLowerCase().contains('instapay');
-
+    final isInstaPay = _instaPay.hasMatch(lower) || sender.toLowerCase().contains('instapay');
+    final SmsCategoryType categoryType;
     if (isInstaPay) {
-      final isExplicitSent = lower.contains('إرسال نقود') ||
-          lower.contains('ارسال نقود') ||
-          lower.contains('you have sent') ||
-          lower.contains('ipn transfer sent') ||
-          lower.contains('تحويل صادر') ||
-          lower.contains('تنفيذ تحويل من حسابكم');
-
-      final isInstaPayIncome = !isExplicitSent &&
-          (lower.contains('استلام نقود') ||
-              lower.contains('received') ||
-              lower.contains('إضافة') ||
-              lower.contains('اضافة') ||
-              lower.contains('لحسابكم') ||
-              lower.contains('إلى حسابكم') ||
-              lower.contains('الى حسابكم') ||
-              lower.contains('استلام') ||
-              lower.contains('وارد'));
-
-      if (isInstaPayIncome) {
-        kind = TransactionKind.income;
-        categoryType = SmsCategoryType.instaPayReceived;
-      } else {
-        kind = TransactionKind.expense;
-        categoryType = SmsCategoryType.instaPaySent;
-      }
+      categoryType = kind == TransactionKind.income
+          ? SmsCategoryType.instaPayReceived
+          : SmsCategoryType.instaPaySent;
+    } else if (kind == TransactionKind.expense && !_transfer.hasMatch(lower)) {
+      categoryType = SmsCategoryType.purchased;
     } else {
-      // General bank SMS
-      var isIncome = false;
-      for (final kw in _incomeKeywords) {
-        if (lower.contains(kw)) {
-          isIncome = true;
-          break;
-        }
-      }
-
-      if (isIncome) {
-        kind = TransactionKind.income;
-        categoryType = SmsCategoryType.other;
-      } else {
-        kind = TransactionKind.expense;
-        // As per user specification: Bank SMS expenses are for purchases (card/POS)
-        // or ATM cash withdrawals, both of which are categorized as 'Purchased'.
-        categoryType = SmsCategoryType.purchased;
-      }
+      categoryType = SmsCategoryType.other;
     }
 
-    // ── 5. Extract Date & Time from Message Body ─────────────────────────────
+    // Extract Date & Time from Message Body ─────────────────────────────
     // Arabic: "يوم 09-30 الساعة 18:49" or "يوم30/09/26 الساعة18:16"
     final arDateTimePattern = RegExp(
       r'يوم\s*([0-9]{1,4}[/-][0-9]{1,2}(?:[/-][0-9]{1,4})?)\s*الساعة\s*([0-9]{1,2}:[0-9]{2}(?:\s*(?:AM|PM|ص|م))?)',
@@ -417,7 +378,7 @@ abstract final class SmsTransactionParser {
       }
     }
 
-    // ── 6. Extract Card or Account ───────────────────────────────────────────
+    // Extract Card or Account ───────────────────────────────────────────
     String? cardOrAccount;
 
     // Pattern: "من حسابكم رقم 0130" or "لحسابكم رقم 0130" or "حساب رقم 0130"
@@ -448,7 +409,7 @@ abstract final class SmsTransactionParser {
       }
     }
 
-    // ── 7. Extract Reference Number ──────────────────────────────────────────
+    // Extract Reference Number ──────────────────────────────────────────
     String? referenceNumber;
     final refMatch = RegExp(
       r'(?:رقم مرجعي|الرقم المرجعي|مرجعي|Ref#?|Reference#?)\s*:?\s*([a-zA-Z0-9]+)',
@@ -458,7 +419,7 @@ abstract final class SmsTransactionParser {
       referenceNumber = 'Ref# ${refMatch.group(1)}';
     }
 
-    // ── 8. Extract Merchant / Beneficiary / Sender / ATM ────────────────────
+    // Extract Merchant / Beneficiary / Sender / ATM ────────────────────
     String? merchant;
 
     // InstaPay Address (e.g. "heba.abdo80@instapay")
@@ -470,7 +431,7 @@ abstract final class SmsTransactionParser {
     // ATM or Merchant after "عند" or "لدى" or "@" or "من صراف آلي" / "من ماكينة"
     if (merchant == null) {
       final atMatch = RegExp(
-        r'(?:عند|لدى|@|من ماكينة|ماكينة|من صراف آلي|صراف آلي)\s*([A-Za-z0-9\u0600-\u06FF\s_-]+?)(?=\s+(?:يوم|بتاريخ|الساعة|المتاح|your available|bal|for lost|للمزيد|$))',
+        r'(?:عند|لدى|@|من ماكينة|ماكينة|من صراف آلي|صراف آلي)\s*([A-Za-z0-9\u0600-\u06FF\s_-]+?)(?=(?:\s+|\s*,\s*)(?:يوم|بتاريخ|الساعة|المتاح|your available|bal|for lost|للمزيد)|\s*$)',
         caseSensitive: false,
       ).firstMatch(normalized);
       if (atMatch != null && atMatch.group(1)?.trim().isNotEmpty == true) {
